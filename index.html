@@ -3,20 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NOËL — A Memory Atelier</title>
-    <meta name="description" content="An immersive holiday atelier. Gather a Christmas tree with your hand, open it into a constellation, and bring your memories closer.">
-    <meta name="theme-color" content="#050907">
-
+    <title>NOËL — A Christmas Letter</title>
+    <meta name="description" content="A little Christmas magic, gathered from light and your memories.">
+    <meta name="theme-color" content="#030108">
     <meta property="og:type" content="website">
-    <meta property="og:title" content="NOËL — A Memory Atelier">
-    <meta property="og:description" content="A cinematic, gesture-led Christmas experience made for your memories.">
+    <meta property="og:title" content="NOËL — A Christmas Letter">
+    <meta property="og:description" content="A luminous Christmas tree shaped by your hands.">
     <meta property="og:url" content="https://a206-gif.github.io/gesture-Christmas_tree-3d_with_photo/">
     <meta property="og:image" content="https://a206-gif.github.io/gesture-Christmas_tree-3d_with_photo/assets/og-image.png">
     <meta name="twitter:card" content="summary_large_image">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Great+Vibes&family=IBM+Plex+Mono:wght@300;400&family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
 
     <script type="importmap">
@@ -30,130 +29,100 @@
     </script>
 </head>
 <body>
-
     <div id="loader">
-        <div class="loader-mark"><span></span></div>
-        <div class="loader-text">NOËL <i>/</i> A MEMORY ATELIER</div>
+        <div class="loader-orbit"><span></span></div>
+        <div class="loader-wordmark">NOËL <i>·</i> A CHRISTMAS LETTER</div>
     </div>
 
-    <div id="canvas-container"></div>
+    <div id="canvas-container" aria-hidden="true"></div>
 
     <div id="ui-layer">
-        <header class="topbar">
-            <a class="brand-lockup" href="#" aria-label="Noël Memory Atelier home">
-                <span class="brand-seal">N</span>
-                <span class="brand-name">NOËL</span>
-                <span class="brand-divider"></span>
-                <span class="brand-subtitle">A MEMORY<br>ATELIER</span>
-            </a>
-            <div class="topbar-edition">
-                <span class="edition-dot"></span>
-                <span>THE HOLIDAY EDITION</span>
-                <span class="edition-year">MMXXVI</span>
-            </div>
+        <header class="micro-brand">
+            <span class="micro-brand-name">NOËL</span>
+            <span class="micro-brand-separator"></span>
+            <span class="micro-brand-subtitle">A CHRISTMAS LETTER <b>—</b> MMXXVI</span>
         </header>
 
-        <section class="hero-copy" aria-label="Experience introduction">
-            <p class="eyebrow"><span>01</span> &nbsp; AN INTERACTIVE HOLIDAY EXPERIENCE</p>
-            <h1>Keep a little<br><em>magic</em> close.</h1>
-            <p class="hero-description">
-                A tree made of light, shaped by your hands.<br>
-                Let this season's favourite moments<br>
-                find their place among the stars.
-            </p>
-            <div class="hero-rule"></div>
-            <p class="hero-footnote">MOVE TO REVEAL <b>·</b> CLOSE TO GATHER <b>·</b> PINCH TO REMEMBER</p>
-        </section>
-
-        <aside class="controls-wrapper" aria-label="Memory controls">
-            <div class="panel-kicker">THE MEMORY STUDIO <span>✳</span></div>
-            <h2>Curate your tree.</h2>
-            <p class="panel-description">A few photographs turn this luminous tree into something entirely yours.</p>
-
-            <div class="btn-group upload-group">
-                <label class="upload-btn upload-primary">
-                    <span class="button-plus">＋</span>
-                    <span>Add photographs</span>
-                    <input type="file" id="file-input" multiple accept="image/*">
-                </label>
-                <label class="upload-btn upload-secondary" aria-label="Select a folder of photographs">
-                    <span class="folder-glyph">↗</span>
-                    <span>Select folder</span>
-                    <input type="file" id="folder-input" webkitdirectory directory multiple>
-                </label>
+        <aside class="code-note" aria-hidden="true">
+            <div class="code-note-heading">
+                <span>noel.js</span>
+                <span class="code-live-dot"></span>
             </div>
-
-            <div class="panel-divider"></div>
-
-            <div class="btn-group utility-group">
-                <button class="upload-btn utility-button" id="save-btn" type="button">
-                    <span class="save-glyph">↗</span> Save artwork
-                </button>
-                <button class="upload-btn utility-button guide-button" id="help-btn" type="button">Guide <span>↗</span></button>
-            </div>
-            <p class="panel-note"><span class="note-light"></span> YOUR PHOTOGRAPHS STAY IN THIS BROWSER</p>
+            <div class="code-rule"></div>
+            <p><span class="line-no">01</span><span class="code-comment">// Christmas Eve</span></p>
+            <p><span class="line-no">02</span><span><em>const</em> tree = <b>new</b> Promise();</span></p>
+            <p><span class="line-no">03</span><span></span></p>
+            <p><span class="line-no">04</span><span><em>await</em> light.open();</span></p>
+            <p><span class="line-no">05</span><span><em>await</em> dust.spiral();</span></p>
+            <p><span class="line-no">06</span><span><em>await</em> memories.gather();</span></p>
+            <p><span class="line-no">07</span><span></span></p>
+            <p><span class="line-no">08</span><span>tree.formFrom(light);</span></p>
+            <p><span class="line-no">09</span><span>tree.wrap(ribbon);</span></p>
+            <p><span class="line-no">10</span><span>tree.top = <strong>"♥"</strong>;</span></p>
+            <p><span class="line-no">11</span><span></span></p>
+            <p><span class="line-no">12</span><span>write(<strong>"Merry Christmas"</strong>);</span></p>
+            <div class="code-note-foot">LIGHT / MEMORY / WONDER</div>
         </aside>
 
-        <section class="gesture-rail" aria-label="Gesture guide">
-            <div class="rail-heading">
-                <span>THE LANGUAGE OF LIGHT</span>
-                <span class="rail-heading-line"></span>
-                <span>THREE SIMPLE MOVES</span>
+        <section class="holiday-letter" aria-label="Christmas greeting">
+            <div class="letter-overline"><span></span> A NOTE FOR THIS SEASON</div>
+            <h1 class="letter-title">Merry Christmas</h1>
+            <p class="letter-to">To: 亲爱的你</p>
+            <div class="letter-message">
+                <p>圣诞快乐！</p>
+                <p>但愿这个冬天，爱与灯光同在，<br>
+                在无法预知的未来里，<br>
+                我们平安就好。</p>
+                <p>愿每个平凡的日子，<br>
+                都有温柔相伴。</p>
             </div>
-            <div class="gesture-steps">
-                <div class="gesture-step">
-                    <span class="step-number">01</span>
-                    <span class="step-icon">✊</span>
-                    <span class="step-copy"><strong>GATHER</strong><small>Close your hand</small></span>
-                </div>
-                <div class="step-separator"></div>
-                <div class="gesture-step">
-                    <span class="step-number">02</span>
-                    <span class="step-icon">✋</span>
-                    <span class="step-copy"><strong>RELEASE</strong><small>Open your palm</small></span>
-                </div>
-                <div class="step-separator"></div>
-                <div class="gesture-step">
-                    <span class="step-number">03</span>
-                    <span class="step-icon">🤏</span>
-                    <span class="step-copy"><strong>REMEMBER</strong><small>Pinch to focus</small></span>
-                </div>
-            </div>
+            <div class="letter-signoff">WITH LOVE, <span>NOËL</span></div>
         </section>
 
-        <div class="signature-note">A SEASON TO KEEP <span>✳</span> EST. MMXXVI</div>
+        <div class="gesture-caption">
+            <span class="gesture-caption-label">LET YOUR HANDS GUIDE THE LIGHT</span>
+            <span class="gesture-caption-line"></span>
+            <span class="gesture-caption-actions">CLOSE TO GATHER <i>·</i> OPEN TO RELEASE <i>·</i> PINCH TO REMEMBER</span>
+        </div>
+
+        <nav class="control-dock" aria-label="Memory controls">
+            <label class="dock-action dock-upload" title="Add photographs">
+                <span class="dock-icon">＋</span><span>Add memories</span>
+                <input type="file" id="file-input" multiple accept="image/*">
+            </label>
+            <label class="dock-action" title="Select a folder of photographs">
+                <span class="dock-icon">↗</span><span>Folder</span>
+                <input type="file" id="folder-input" webkitdirectory directory multiple>
+            </label>
+            <button class="dock-action" id="save-btn" type="button" title="Save artwork">
+                <span class="dock-icon">↓</span><span>Save</span>
+            </button>
+            <button class="dock-action dock-guide" id="help-btn" type="button" title="Open guide">
+                <span class="dock-icon">?</span><span>Guide</span>
+            </button>
+        </nav>
+
+        <div class="privacy-note"><span></span> YOUR PHOTOGRAPHS STAY IN THIS BROWSER</div>
     </div>
 
     <div id="onboarding" hidden>
         <div class="onboarding-card">
-            <div class="onboarding-ornament">✳</div>
-            <p class="onboarding-kicker">A QUIETLY MAGICAL EXPERIENCE</p>
-            <h2>Let your hands<br><em>tell the story.</em></h2>
-            <p class="onboarding-intro">Allow camera access, then try these three simple gestures.</p>
+            <div class="onboarding-heart">♥</div>
+            <p class="onboarding-kicker">A LITTLE CHRISTMAS MAGIC</p>
+            <h2>Let your hands<br><em>guide the light.</em></h2>
+            <p class="onboarding-intro">Allow camera access, then try three gentle gestures.</p>
             <ul class="gesture-list">
-                <li>
-                    <span class="gesture-emoji">✊</span>
-                    <span class="gesture-index">01</span>
-                    <span class="gesture-text"><strong>Gather the light</strong><small>Close your hand to bring the particles together.</small></span>
-                </li>
-                <li>
-                    <span class="gesture-emoji">✋</span>
-                    <span class="gesture-index">02</span>
-                    <span class="gesture-text"><strong>Set the stars free</strong><small>Open your palm to release the tree into a constellation.</small></span>
-                </li>
-                <li>
-                    <span class="gesture-emoji">🤏</span>
-                    <span class="gesture-index">03</span>
-                    <span class="gesture-text"><strong>Hold a memory close</strong><small>Pinch your fingers to bring a photograph forward.</small></span>
-                </li>
+                <li><span class="gesture-emoji">✊</span><span class="gesture-index">01</span><span class="gesture-text"><strong>Gather the tree</strong><small>Close your hand to bring the particles together.</small></span></li>
+                <li><span class="gesture-emoji">✋</span><span class="gesture-index">02</span><span class="gesture-text"><strong>Release the stars</strong><small>Open your palm to let the light drift outward.</small></span></li>
+                <li><span class="gesture-emoji">🤏</span><span class="gesture-index">03</span><span class="gesture-text"><strong>Hold a memory close</strong><small>Pinch your fingers to bring a photograph forward.</small></span></li>
             </ul>
             <p class="onboarding-note">No camera? Drag to rotate, scroll to zoom, and use <kbd>T</kbd> / <kbd>S</kbd> to change the scene.</p>
-            <button class="upload-btn onboarding-start" id="onboarding-close" type="button">Enter the atelier <span>→</span></button>
+            <button class="onboarding-start" id="onboarding-close" type="button">Enter the little wonder <span>→</span></button>
         </div>
     </div>
 
     <div id="webcam-wrapper">
-        <div class="camera-caption"><span class="camera-live-dot"></span> LIVE HAND TRACKING <span class="camera-caption-mark">NOËL / 01</span></div>
+        <div class="camera-caption"><span class="camera-live-dot"></span> HAND TRACKING <span class="camera-caption-mark">NOËL / 01</span></div>
         <video id="webcam" autoplay playsinline muted></video>
         <div id="debug-info">—</div>
         <div id="status-info">Initializing…</div>
