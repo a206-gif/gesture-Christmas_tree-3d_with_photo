@@ -282,6 +282,7 @@ function createStarFlight() {
     sparkTrail = { glow: flightGlow, line: flightLine };
 
     topStar = createEightPointStar();
+    spark = topStar;
     mainGroup.add(topStar);
 
     const flarePositions = [];
