@@ -1,248 +1,74 @@
-/* The reference film: midnight lake, northern lights, distant alpine ridge. */
 :root {
-    color-scheme: dark;
-    --night: #040d1d;
-    --ice: #e6f4ff;
-    --silver: #d9eafa;
-    --mono: "IBM Plex Mono", Consolas, monospace;
-    --script: "Great Vibes", "Brush Script MT", cursive;
+  color-scheme: dark;
+  --night: #071328;
+  --mono: "IBM Plex Mono", Consolas, monospace;
+  --script: "Great Vibes", "URW Chancery L", "Brush Script MT", cursive;
 }
 * { box-sizing: border-box; }
-html, body {
-    width: 100%;
-    height: 100%;
-    margin: 0;
-    overflow: hidden;
-    background: var(--night);
-}
+html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#071328; }
 body {
-    position: relative;
-    isolation: isolate;
-    color: var(--ice);
-    font-family: var(--mono);
-    background:
-        radial-gradient(ellipse at 48% 52%, rgba(24, 44, 75, .28), transparent 48%),
-        linear-gradient(180deg, #020918 0%, #07142b 48%, #081a2c 69%, #071326 100%);
+  position:relative; isolation:isolate; color:#e9f3ff;
+  background:radial-gradient(ellipse at 50% 50%,rgba(24,48,78,.30),transparent 50%),linear-gradient(180deg,#061126 0%,#09182d 54%,#0a1c31 68%,#08162a 100%);
 }
-#winter-sky {
-    position: absolute;
-    z-index: 0;
-    inset: 0;
-    overflow: hidden;
-    pointer-events: none;
-    background:
-        radial-gradient(ellipse at 50% 44%, rgba(23, 40, 72, .16), transparent 45%),
-        linear-gradient(180deg, transparent 0 54%, rgba(12, 32, 53, .42) 57%, rgba(5, 18, 35, .72) 100%);
+.aurora-layer { position:absolute; z-index:0; inset:0; overflow:hidden; pointer-events:none; }
+.aurora { position:absolute; left:-12%; width:124%; mix-blend-mode:screen; will-change:transform; }
+.aurora-a {
+  top:-13%; height:38%; opacity:.58; filter:blur(24px) saturate(1.35);
+  background:
+    radial-gradient(ellipse 23% 65% at 8% 70%,rgba(20,183,145,.72),transparent 73%),
+    radial-gradient(ellipse 26% 74% at 34% 68%,rgba(126,51,155,.76),transparent 74%),
+    radial-gradient(ellipse 25% 80% at 63% 66%,rgba(17,181,130,.80),transparent 74%),
+    radial-gradient(ellipse 27% 72% at 91% 58%,rgba(155,57,165,.66),transparent 74%);
+  mask-image:linear-gradient(180deg,transparent 0%,#000 25%,#000 76%,transparent 100%);
+  animation:aurora-a 24s ease-in-out infinite alternate;
 }
-
-/* Long, soft curtains of aurora. Their drift is deliberately slow. */
-.aurora {
-    position: absolute;
-    pointer-events: none;
-    mix-blend-mode: screen;
-    will-change: transform, opacity;
+.aurora-b {
+  top:-7%; height:30%; opacity:.43; filter:blur(17px) saturate(1.45);
+  background:
+    radial-gradient(ellipse 19% 66% at 19% 70%,rgba(4,143,150,.72),transparent 73%),
+    radial-gradient(ellipse 23% 72% at 49% 75%,rgba(143,48,159,.74),transparent 73%),
+    radial-gradient(ellipse 22% 70% at 78% 68%,rgba(8,168,122,.70),transparent 73%);
+  mask-image:linear-gradient(180deg,transparent 0%,#000 30%,#000 72%,transparent 100%);
+  animation:aurora-b 31s ease-in-out infinite alternate;
 }
-.aurora-top {
-    top: -14%;
-    left: -12%;
-    width: 126%;
-    height: 43%;
-    opacity: .43;
-    filter: blur(34px) saturate(1.12);
-    background:
-        radial-gradient(ellipse 19% 58% at 8% 42%, rgba(15, 182, 151, .55), transparent 72%),
-        radial-gradient(ellipse 24% 70% at 28% 69%, rgba(102, 54, 168, .48), transparent 73%),
-        radial-gradient(ellipse 21% 74% at 58% 16%, rgba(177, 65, 151, .56), transparent 72%),
-        radial-gradient(ellipse 25% 75% at 79% 59%, rgba(5, 169, 138, .6), transparent 70%),
-        radial-gradient(ellipse 23% 54% at 99% 36%, rgba(39, 104, 196, .48), transparent 72%);
-    animation: aurora-flow-a 29s ease-in-out infinite alternate;
+.aurora-c {
+  top:4%; left:-5%; width:110%; height:24%; opacity:.22; filter:blur(20px);
+  background:linear-gradient(176deg,transparent 25%,rgba(20,160,149,.48) 48%,rgba(98,47,143,.40) 62%,transparent 83%);
+  clip-path:polygon(0 20%,8% 17%,17% 35%,25% 28%,35% 53%,47% 42%,58% 21%,69% 36%,81% 16%,91% 34%,100% 22%,100% 72%,91% 61%,80% 78%,67% 62%,55% 80%,43% 71%,30% 88%,18% 68%,8% 78%,0 60%);
+  animation:aurora-c 36s ease-in-out infinite alternate;
 }
-.aurora-fold {
-    top: -3%;
-    left: -18%;
-    width: 136%;
-    height: 36%;
-    opacity: .24;
-    filter: blur(24px);
-    background:
-        radial-gradient(ellipse 30% 32% at 14% 54%, rgba(27, 198, 170, .58), transparent 72%),
-        radial-gradient(ellipse 25% 38% at 43% 70%, rgba(101, 70, 176, .48), transparent 74%),
-        radial-gradient(ellipse 28% 46% at 72% 37%, rgba(230, 94, 173, .48), transparent 72%),
-        radial-gradient(ellipse 30% 40% at 94% 66%, rgba(12, 148, 180, .5), transparent 74%);
-    animation: aurora-flow-b 36s ease-in-out infinite alternate;
+.aurora-reflect {
+  bottom:-12%; height:31%; opacity:.25; filter:blur(27px) saturate(1.2);
+  background:
+    radial-gradient(ellipse 21% 38% at 11% 52%,rgba(10,149,130,.50),transparent 73%),
+    radial-gradient(ellipse 20% 42% at 39% 85%,rgba(116,54,157,.46),transparent 75%),
+    radial-gradient(ellipse 24% 43% at 72% 48%,rgba(8,153,128,.49),transparent 73%),
+    radial-gradient(ellipse 19% 39% at 94% 78%,rgba(167,57,153,.44),transparent 75%);
+  animation:aurora-a 33s ease-in-out infinite alternate-reverse;
 }
-.aurora-reflection {
-    bottom: -11%;
-    left: -12%;
-    width: 126%;
-    height: 34%;
-    opacity: .2;
-    filter: blur(29px);
-    background:
-        radial-gradient(ellipse 22% 40% at 12% 69%, rgba(10, 157, 137, .48), transparent 72%),
-        radial-gradient(ellipse 22% 42% at 37% 92%, rgba(94, 55, 159, .42), transparent 74%),
-        radial-gradient(ellipse 25% 38% at 74% 44%, rgba(11, 161, 147, .4), transparent 73%),
-        radial-gradient(ellipse 24% 42% at 95% 87%, rgba(183, 71, 153, .42), transparent 74%);
-    animation: aurora-flow-a 34s ease-in-out infinite alternate-reverse;
-}
-@keyframes aurora-flow-a {
-    0% { transform: translate3d(-2.5%, 0, 0) scale(1.02, 1); }
-    50% { transform: translate3d(1.4%, 3%, 0) scale(1.05, 1.08); }
-    100% { transform: translate3d(3.2%, -1%, 0) scale(1.02, .98); }
-}
-@keyframes aurora-flow-b {
-    0% { transform: translate3d(2%, 1%, 0) skewX(-4deg) scale(1, 1); }
-    100% { transform: translate3d(-3%, 4%, 0) skewX(3deg) scale(1.05, 1.08); }
-}
-
-/* The angular mountain silhouettes sit exactly on the horizon. */
-.mountain-range {
-    position: absolute;
-    left: -1%;
-    width: 102%;
-    pointer-events: none;
-}
+@keyframes aurora-a { 0%{transform:translate3d(-1.8%,0,0) scale(1.02,1)} 100%{transform:translate3d(2.2%,2.5%,0) scale(1.04,1.08)} }
+@keyframes aurora-b { 0%{transform:translate3d(2%,0,0) skewX(-3deg)} 100%{transform:translate3d(-2.5%,2%,0) skewX(4deg)} }
+@keyframes aurora-c { 0%{transform:translateX(1%)} 100%{transform:translateX(-2.5%) skewX(2deg)} }
+.mountain-back,.mountain-front { position:absolute; z-index:1; left:-1%; width:102%; pointer-events:none; }
 .mountain-back {
-    top: 47.5%;
-    height: 15.5%;
-    opacity: .7;
-    background: linear-gradient(180deg, #1c3855, #142b46 74%, #10243a);
-    clip-path: polygon(
-        0 57%, 4% 47%, 8% 55%, 12% 39%, 16% 54%, 20% 45%,
-        24% 61%, 28% 44%, 33% 55%, 37% 35%, 42% 56%, 46% 48%,
-        51% 62%, 56% 42%, 61% 55%, 65% 31%, 69% 57%, 73% 45%,
-        78% 61%, 83% 37%, 87% 54%, 92% 27%, 96% 50%, 100% 39%,
-        100% 100%, 0 100%
-    );
+  top:59.5%; height:11.5%; opacity:.64;
+  background:linear-gradient(180deg,#1a3550 0%,#142a43 70%,#102139 100%);
+  clip-path:polygon(0 61%,4% 50%,8% 56%,12% 38%,16% 56%,20% 45%,24% 60%,28% 43%,33% 54%,37% 32%,42% 55%,46% 47%,51% 63%,56% 41%,61% 55%,65% 30%,69% 58%,73% 45%,78% 61%,83% 36%,87% 55%,92% 26%,96% 51%,100% 39%,100% 100%,0 100%);
 }
 .mountain-front {
-    top: 51.5%;
-    height: 12%;
-    opacity: .62;
-    background: linear-gradient(180deg, #18324d, #0c2138 92%);
-    clip-path: polygon(
-        0 47%, 5% 52%, 10% 30%, 13% 58%, 17% 37%, 21% 63%,
-        26% 40%, 30% 57%, 35% 43%, 39% 63%, 44% 35%, 48% 56%,
-        53% 42%, 58% 65%, 63% 34%, 68% 59%, 73% 41%, 78% 63%,
-        83% 32%, 88% 58%, 92% 36%, 97% 60%, 100% 48%,
-        100% 100%, 0 100%
-    );
+  top:62.3%; height:9.5%; opacity:.72;
+  background:linear-gradient(180deg,#1b334b,#10263d 78%,#0c2036 100%);
+  clip-path:polygon(0 48%,5% 56%,10% 31%,13% 59%,17% 38%,21% 64%,26% 42%,30% 58%,35% 44%,39% 65%,44% 34%,48% 56%,53% 43%,58% 66%,63% 35%,68% 60%,73% 42%,78% 63%,83% 32%,88% 58%,92% 36%,97% 61%,100% 48%,100% 100%,0 100%);
 }
-.horizon-line {
-    position: absolute;
-    left: 0;
-    top: 56.3%;
-    width: 100%;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(121, 166, 203, .28) 22%, rgba(133, 174, 209, .35) 50%, rgba(121, 166, 203, .25) 80%, transparent);
-    box-shadow: 0 0 17px rgba(93, 142, 191, .15);
-}
-.winter-lake {
-    position: absolute;
-    top: 56.6%;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    background:
-        linear-gradient(180deg, rgba(13, 35, 58, .28), rgba(5, 17, 34, .42) 72%, rgba(4, 13, 29, .82)),
-        radial-gradient(ellipse at 52% 0%, rgba(92, 132, 176, .13), transparent 50%);
-}
-.lake-shimmer {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 57%;
-    height: 32%;
-    opacity: .14;
-    background: repeating-linear-gradient(
-        180deg,
-        transparent 0 15px,
-        rgba(145, 183, 216, .13) 16px,
-        transparent 17px 32px
-    );
-    mask-image: linear-gradient(180deg, rgba(0,0,0,.8), transparent 92%);
-}
-
-/* Main canvas is transparent so the CSS sky remains visible behind it. */
-#canvas-container {
-    position: absolute;
-    z-index: 2;
-    inset: 0;
-    overflow: hidden;
-}
-#canvas-container canvas { display: block; width: 100%; height: 100%; }
-
-/* Delicate code annotation on the left. */
-.code-poem {
-    position: absolute;
-    z-index: 5;
-    top: 11.5%;
-    left: 2.75%;
-    width: clamp(190px, 19vw, 390px);
-    pointer-events: none;
-    opacity: .34;
-    color: rgba(174, 188, 211, .72);
-    font-family: var(--mono);
-    font-size: clamp(7px, .57vw, 12px);
-    font-weight: 300;
-    line-height: 1.72;
-    letter-spacing: .1px;
-    text-shadow: 0 0 12px rgba(136, 174, 210, .08);
-}
-.code-lines p { margin: 0; white-space: nowrap; }
-.code-lines p span { color: rgba(185, 202, 223, .88); }
-.code-lines p.indent { padding-left: 2.5em; }
-.code-lines p.gap { height: 1.1em; }
-
-/* The title appears only after the tree has formed. */
-.greeting {
-    position: absolute;
-    z-index: 8;
-    left: 50%;
-    bottom: 14.5%;
-    width: max-content;
-    max-width: 94vw;
-    transform: translate(-50%, 12px);
-    color: rgba(239, 242, 255, .94);
-    font-family: var(--script);
-    font-size: clamp(58px, 5.7vw, 174px);
-    font-weight: 400;
-    line-height: .9;
-    letter-spacing: .5px;
-    white-space: nowrap;
-    text-align: center;
-    opacity: 0;
-    text-shadow:
-        0 0 8px rgba(210, 225, 255, .24),
-        0 2px 24px rgba(5, 12, 29, .8);
-    pointer-events: none;
-    transition: opacity 2.2s ease, transform 2.2s ease;
-}
-.greeting.is-visible {
-    opacity: 1;
-    transform: translate(-50%, 0);
-}
-
-#file-input, #folder-input { display: none; }
-
-@media (max-width: 760px) {
-    .code-poem {
-        top: 9%;
-        left: 3%;
-        width: 36vw;
-        font-size: 5.5px;
-        line-height: 1.55;
-        opacity: .24;
-    }
-    .greeting {
-        bottom: 7%;
-        font-size: clamp(44px, 10vw, 76px);
-    }
-    .aurora-top { opacity: .36; filter: blur(24px); }
-    .aurora-fold { opacity: .18; filter: blur(18px); }
-    .aurora-reflection { opacity: .16; filter: blur(22px); }
-}
-@media (prefers-reduced-motion: reduce) {
-    .aurora { animation: none !important; }
-    .greeting { transition: none !important; }
-}
+.horizon { position:absolute; z-index:2; left:0; top:66.2%; width:100%; height:1px; background:linear-gradient(90deg,transparent,rgba(135,172,208,.28) 18%,rgba(142,180,216,.34) 50%,rgba(135,172,208,.27) 82%,transparent); box-shadow:0 0 20px rgba(103,154,197,.18); }
+.lake { position:absolute; z-index:1; top:66.3%; bottom:0; left:0; right:0; background:linear-gradient(180deg,rgba(14,38,61,.34),rgba(7,22,41,.52) 70%,rgba(5,16,32,.78)),radial-gradient(ellipse at 50% 0%,rgba(92,140,180,.14),transparent 52%); }
+#scene { position:absolute; z-index:3; inset:0; display:block; width:100%; height:100%; pointer-events:none; }
+.code-poem { position:absolute; z-index:5; top:11.5%; left:2.75%; width:clamp(190px,19vw,390px); pointer-events:none; opacity:.30; color:rgba(174,190,214,.78); font-family:var(--mono); font-size:clamp(7px,.57vw,12px); font-weight:300; line-height:1.72; letter-spacing:.1px; text-shadow:0 0 12px rgba(136,174,210,.08); }
+.code-lines p { margin:0; white-space:nowrap; }
+.code-lines p span { color:rgba(190,207,230,.88); }
+.code-lines p.indent { padding-left:2.5em; }
+.code-lines p.gap { height:1.1em; }
+.greeting { position:absolute; z-index:7; left:50%; bottom:5.2%; width:max-content; max-width:94vw; transform:translate(-50%,10px); color:rgba(238,244,255,.95); font-family:var(--script); font-size:clamp(32px,5.2vw,110px); font-weight:400; line-height:.92; letter-spacing:.15px; white-space:nowrap; text-align:center; opacity:0; text-shadow:0 0 9px rgba(207,225,255,.28),0 2px 22px rgba(5,12,29,.78); pointer-events:none; transition:opacity 1.9s ease,transform 1.9s ease; }
+.greeting.is-visible { opacity:1; transform:translate(-50%,0); }
+@media(max-width:760px) { .code-poem{top:8%;left:3%;width:38vw;font-size:5.5px;line-height:1.55;opacity:.23} .greeting{bottom:5%;font-size:clamp(40px,9vw,72px)} .aurora-a{opacity:.48;filter:blur(19px)} .aurora-b{opacity:.34;filter:blur(14px)} }
+@media(prefers-reduced-motion:reduce) { .aurora{animation:none!important} .greeting{transition:none!important} }
