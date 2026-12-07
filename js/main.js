@@ -1,25 +1,25 @@
 /**
- * 入口：按顺序搭好场景，先跑起渲染循环，再去后台加载手势模型。
+ * 入口：先创建场景与粒子，再启动渲染循环，最后异步加载照片与手势模型。
  */
 import { CONFIG, STATE, applyQuality } from './config.js';
 import { initScene, composer, controls, mainGroup, clock } from './scene.js';
-import { createTree, createDust, updateStar } from './tree.js';
+import { createTree, createDust, updateStar, updateTreeAccents } from './tree.js';
 import { createSnow, updateSnow } from './snow.js';
 import { initPhotos, loadInitialPhotos } from './photos.js';
-import { updateParticles } from './particle.js';
+import { updateParticles, particleSystem } from './particle.js';
 import { initGestures } from './gestures.js';
 import { initUI, hideLoader, setStatus } from './ui.js';
 import { initDemo, isDemoMode, updateDemo } from './demo.js';
-import { particleSystem } from './particle.js';
 
 function boot() {
     const tier = applyQuality();
     console.info(
-        `[tree] 画质档位：${tier}（装饰物 ${CONFIG.particles.count} / 金尘 ${CONFIG.particles.dustCount} / 雪花 ${CONFIG.particles.snowCount}）` +
-        ' · 可用 ?quality=high|medium|low 强制指定'
+        '[tree] 画质档位：' + tier +
+        '（光粒 ' + CONFIG.particles.count +
+        ' / 漂浮尘埃 ' + CONFIG.particles.dustCount +
+        ' / 星空粒子 ' + CONFIG.particles.snowCount + '）'
     );
 
-    // 要在 initUI 之前确定，否则首次引导会盖在演示画面上
     initDemo(pickRandomPhoto);
 
     initScene();
@@ -29,11 +29,8 @@ function boot() {
     initPhotos();
     initUI();
 
-    // 关键：先让画面动起来再做别的。
-    // 旧版本要 await 完 MediaPipe 才调 animate()，模型下载失败就是一片永久黑屏。
     animate();
     hideLoader();
-
     loadInitialPhotos();
 
     if (isDemoMode()) return;
@@ -41,11 +38,10 @@ function boot() {
     setStatus('正在加载手势模型…');
     initGestures().then((ok) => {
         if (ok) return;
-        console.info('[tree] 手势不可用，可用鼠标拖拽旋转、滚轮缩放，T / S 切换形态');
+        console.info('[tree] 手势不可用，可用鼠标拖拽旋转、滚轮缩放，T / S 快捷键切换形态');
     });
 }
 
-/** 随机挑一张照片作为 FOCUS 目标。 */
 function pickRandomPhoto() {
     const photos = particleSystem.filter((p) => p.type === 'PHOTO');
     return photos.length ? photos[Math.floor(Math.random() * photos.length)].mesh : null;
@@ -54,14 +50,13 @@ function pickRandomPhoto() {
 function animate() {
     requestAnimationFrame(animate);
 
-    const dt = Math.min(clock.getDelta(), 0.1); // 切回标签页时 dt 会很大，钳一下防止粒子瞬移
+    const dt = Math.min(clock.getDelta(), 0.1);
 
     updateDemo(dt, pickRandomPhoto);
     updateRotation(dt);
+    updateTreeAccents(STATE.mode);
 
-    // 必须在 updateParticles 之前刷新：FOCUS 模式要把世界坐标换算回 mainGroup
-    // 的局部坐标，而 matrixWorld 默认要等到 render() 才更新 —— 那样用的就是上一帧
-    // 的朝向，被选中的照片在树旋转时会跟着飘而不是钉在镜头前。
+    // FOCUS 模式下需要先刷新主组矩阵，再将目标照片换算为局部坐标。
     mainGroup.updateMatrixWorld(true);
 
     updateParticles(dt, STATE.mode, STATE.focusTarget);
@@ -72,7 +67,6 @@ function animate() {
     composer.render();
 }
 
-/** 手势散开时由手的位置驱动旋转，否则缓慢自转。 */
 function updateRotation(dt) {
     if (STATE.mode === 'SCATTER' && STATE.hand.detected) {
         const targetY = STATE.hand.x * Math.PI * 0.9;
@@ -80,7 +74,7 @@ function updateRotation(dt) {
         STATE.rotation.y += (targetY - STATE.rotation.y) * 3.0 * dt;
         STATE.rotation.x += (targetX - STATE.rotation.x) * 3.0 * dt;
     } else if (!STATE.userControllingCamera) {
-        const spin = STATE.mode === 'TREE' ? 0.3 : 0.1;
+        const spin = STATE.mode === 'TREE' ? 0.22 : 0.1;
         STATE.rotation.y += spin * dt;
         if (STATE.mode === 'TREE') {
             STATE.rotation.x += (0 - STATE.rotation.x) * 2.0 * dt;
