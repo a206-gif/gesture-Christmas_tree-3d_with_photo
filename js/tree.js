@@ -72,8 +72,11 @@ function createParticleCloud() {
         const diskAngle = Math.random() * Math.PI * 2;
         const diskR = 0.5 + Math.pow(Math.random(), 0.72) * TREE_RADIUS * 1.14;
         disk[k] = Math.cos(diskAngle) * diskR;
-        disk[k + 1] = -TREE_HEIGHT / 2 + (Math.random() - 0.5) * 0.9;
-        disk[k + 2] = Math.sin(diskAngle) * diskR;
+        // Face-on flattened oval: it reads as a floating star-dust cloud,
+        // rather than a thin floor disc viewed edge-on.
+        disk[k + 1] = -TREE_HEIGHT / 2 + Math.sin(diskAngle) * diskR * 0.22 +
+            (Math.random() - 0.5) * 0.45;
+        disk[k + 2] = (Math.random() - 0.5) * 1.1;
 
         const h = Math.pow(Math.random(), 0.92);
         const y = -TREE_HEIGHT / 2 + h * TREE_HEIGHT;
@@ -134,6 +137,9 @@ function createParticleCloud() {
             "  float reveal = smoothstep(aOrder - 0.025, aOrder + 0.025, uTrailProgress);",
             "  vec3 p = mix(aTrail, aDisk, uDiskProgress);",
             "  p = mix(p, aTree, uTreeProgress);",
+            "  float cloudMix = uDiskProgress * (1.0 - uTreeProgress);",
+            "  p.x += sin(uTime * 0.42 + aPhase) * 0.22 * cloudMix;",
+            "  p.y += cos(uTime * 0.36 + aPhase * 1.2) * 0.12 * cloudMix;",
             "  float settle = smoothstep(8.5, 12.0, uTime);",
             "  float flow = 0.035 + 0.075 * settle;",
             "  p.x += sin(uTime * 0.54 + aPhase + aOrder * 5.0) * flow;",
