@@ -269,8 +269,8 @@ function ellipseCurve(rx, ry, y) {
 function createStarFlight() {
     flightCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(-3.35, -4.82, 0.25),
-        new THREE.Vector3(-8.7, -2.0, 0.55),
-        new THREE.Vector3(-10.7, 0.35, 0.15),
+        new THREE.Vector3(-15.0, 0.2, 0.55),
+        new THREE.Vector3(-8.1, 2.55, 0.15),
         new THREE.Vector3(-8.1, 2.55, 0.25),
         new THREE.Vector3(-4.1, 5.25, 0.35),
         new THREE.Vector3(-1.0, 7.2, 0.35),
@@ -496,7 +496,13 @@ export function updateTreeAnimation() {
     if (baseDust) baseDust.material.opacity = 0.3 * ringIn;
 
     // A single eight-point star traces the opening arc and becomes the tree topper.
-    const flightProgress = smooth(0, 8.2, t);
+    const flightProgress = t < 2.0
+        ? 0.42 * smooth(0, 2.0, t)
+        : t < 4.0
+            ? 0.42 + 0.20 * smooth(2.0, 4.0, t)
+            : t < 6.2
+                ? 0.62 + 0.24 * smooth(4.0, 6.2, t)
+                : 0.86 + 0.14 * smooth(6.2, 8.2, t);
     if (spark) {
         const p = flightCurve.getPointAt(flightProgress);
         spark.position.copy(p);
