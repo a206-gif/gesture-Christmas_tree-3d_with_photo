@@ -1,62 +1,53 @@
 /**
- * 树身：装饰物（方块 / 球 / 拐杖糖）、顶端的星星、悬浮金尘。
- *
- * 装饰物和金尘全部走 InstancedMesh：同一种「几何体 + 材质」的组合只提交一次
- * draw call。合起来 3500 个粒子从 3500 次 draw call 降到 6 次，
- * 这是中低端设备能跑满帧的关键。
+ * 粉紫色粒子树、发光螺旋缎带与爱心树顶。
+ * 主树装饰物仍使用 InstancedMesh，保留原项目的轻量渲染方式。
  */
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { mainGroup, camera, clock } from './scene.js';
 import { Particle, particleSystem, registerInstancedMesh } from './particle.js';
-import { createCaneTexture } from './utils.js';
+import { createSnowflakeTexture } from './utils.js';
 
-let star = null;
+let heart = null;
+let heartMaterial = null;
+let treeAccents = null;
 
 export function createTree() {
-    const caneCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, -0.5, 0),
-        new THREE.Vector3(0, 0.3, 0),
-        new THREE.Vector3(0.1, 0.5, 0),
-        new THREE.Vector3(0.3, 0.4, 0),
-    ]);
-
-    const geo = {
-        sphere: new THREE.SphereGeometry(0.5, 32, 32),
-        box: new THREE.BoxGeometry(0.55, 0.55, 0.55),
-        cane: new THREE.TubeGeometry(caneCurve, 16, 0.08, 8, false),
-    };
+    const sparkleGeo = new THREE.SphereGeometry(0.07, 10, 8);
 
     const mat = {
-        gold: new THREE.MeshStandardMaterial({
-            color: CONFIG.colors.champagneGold,
-            metalness: 1.0, roughness: 0.1,
-            envMapIntensity: 2.0,
-            emissive: 0x443300, emissiveIntensity: 0.3,
+        pink: new THREE.MeshStandardMaterial({
+            color: 0xffa0dc,
+            emissive: 0xff58c3,
+            emissiveIntensity: 2.35,
+            roughness: 0.46,
+            metalness: 0.04,
+            toneMapped: false,
         }),
-        green: new THREE.MeshStandardMaterial({
-            color: CONFIG.colors.deepGreen,
-            metalness: 0.2, roughness: 0.8,
-            emissive: 0x002200, emissiveIntensity: 0.2,
+        white: new THREE.MeshStandardMaterial({
+            color: 0xffefff,
+            emissive: 0xffd5f4,
+            emissiveIntensity: 1.9,
+            roughness: 0.5,
+            metalness: 0,
+            toneMapped: false,
         }),
-        red: new THREE.MeshPhysicalMaterial({
-            color: CONFIG.colors.accentRed,
-            metalness: 0.3, roughness: 0.2, clearcoat: 1.0,
-            emissive: 0x330000,
+        lilac: new THREE.MeshStandardMaterial({
+            color: 0xd9b8ff,
+            emissive: 0xa96cf0,
+            emissiveIntensity: 2.1,
+            roughness: 0.42,
+            metalness: 0.02,
+            toneMapped: false,
         }),
-        cane: new THREE.MeshStandardMaterial({ map: createCaneTexture(), roughness: 0.4 }),
     };
 
-    // 每种装饰物的出现权重，加起来是 1
     const kinds = [
-        { type: 'BOX',          geo: geo.box,    mat: mat.green, weight: 0.40 },
-        { type: 'GOLD_BOX',     geo: geo.box,    mat: mat.gold,  weight: 0.30 },
-        { type: 'GOLD_SPHERE',  geo: geo.sphere, mat: mat.gold,  weight: 0.22 },
-        { type: 'RED',          geo: geo.sphere, mat: mat.red,   weight: 0.05 },
-        { type: 'CANE',         geo: geo.cane,   mat: mat.cane,  weight: 0.03 },
+        { type: 'PINK',  geo: sparkleGeo, mat: mat.pink,  weight: 0.49 },
+        { type: 'WHITE', geo: sparkleGeo, mat: mat.white, weight: 0.35 },
+        { type: 'LILAC', geo: sparkleGeo, mat: mat.lilac, weight: 0.16 },
     ];
 
-    // InstancedMesh 的容量必须提前确定，所以先掷骰子决定每种各有几个
     const assignments = rollKinds(kinds, CONFIG.particles.count);
 
     kinds.forEach((kind, k) => {
@@ -64,106 +55,174 @@ export function createTree() {
         if (!total) return;
 
         const instanced = makeInstancedMesh(kind.geo, kind.mat, total);
-
         for (let i = 0; i < total; i++) {
             const holder = new THREE.Object3D();
-            holder.scale.setScalar(0.4 + Math.random() * 0.5);
+            holder.scale.setScalar(0.48 + Math.random() * 1.55);
             holder.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
             particleSystem.push(new Particle(holder, kind.type, false, { mesh: instanced, index: i }));
         }
     });
 
-    star = createStar();
-    mainGroup.add(star);
+    createTreeAccents();
 }
 
-/** 按权重把 total 个名额分配给各种装饰物。 */
 function rollKinds(kinds, total) {
     const counts = new Array(kinds.length).fill(0);
-
     for (let i = 0; i < total; i++) {
         let r = Math.random();
         let k = 0;
         while (k < kinds.length - 1 && (r -= kinds[k].weight) >= 0) k++;
         counts[k]++;
     }
-
     return counts;
 }
 
 function makeInstancedMesh(geometry, material, count) {
     const mesh = new THREE.InstancedMesh(geometry, material, count);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    // 粒子散开后会远超初始包围球，交给 GPU 画就好，不值得每帧重算
     mesh.frustumCulled = false;
     mainGroup.add(mesh);
     return registerInstancedMesh(mesh);
 }
 
-/**
- * 让星星始终正对镜头。
- *
- * 星星是一个沿 Z 轴挤出的扁平五角星，而整棵树是持续自转的 —— 每转过 90°
- * 就会看到它的侧面，变成一块没有形状的金片。做成 billboard 之后，
- * 无论树怎么转、用户怎么拖动视角，星星都保持完整的五角形。
- */
-export function updateStar() {
-    if (!star) return;
+function createTreeAccents() {
+    treeAccents = new THREE.Group();
+    treeAccents.name = 'Christmas tree light accents';
 
-    star.lookAt(camera.position);
+    const h = CONFIG.particles.treeHeight;
+    const baseRadius = CONFIG.particles.treeRadius;
 
-    // 轻微的明暗呼吸，让树顶不至于死板
-    star.material.emissiveIntensity = 1.0 + 0.35 * Math.sin(clock.elapsedTime * 1.6);
+    // 由底部向树尖盘旋的主光带。
+    const points = [];
+    const turns = 5.4;
+    const segments = 720;
+    for (let i = 0; i <= segments; i++) {
+        const t = i / segments;
+        const y = -h / 2 + 0.55 + t * (h - 1.1);
+        const radius = baseRadius * (1 - t) * 0.98 + 0.34;
+        const angle = t * turns * Math.PI * 2 + 0.3;
+        points.push(new THREE.Vector3(
+            Math.cos(angle) * radius,
+            y,
+            Math.sin(angle) * radius
+        ));
+    }
+
+    const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+    const glowGeometry = new THREE.TubeGeometry(curve, segments, 0.22, 8, false);
+    const coreGeometry = new THREE.TubeGeometry(curve, segments, 0.065, 8, false);
+
+    const glowMaterial = new THREE.MeshBasicMaterial({
+        color: 0xf05fc5,
+        transparent: true,
+        opacity: 0.22,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+    });
+    const coreMaterial = new THREE.MeshBasicMaterial({
+        color: 0xffb8e9,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+    });
+
+    treeAccents.add(
+        new THREE.Mesh(glowGeometry, glowMaterial),
+        new THREE.Mesh(coreGeometry, coreMaterial)
+    );
+
+    // 树脚的薄雾光环，避免树体像悬空的粒子锥。
+    const haloMaterial = new THREE.MeshBasicMaterial({
+        color: 0xe879d1,
+        transparent: true,
+        opacity: 0.17,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+    });
+    const halo = new THREE.Mesh(
+        new THREE.RingGeometry(1.4, baseRadius * 0.72, 96),
+        haloMaterial
+    );
+    halo.rotation.x = -Math.PI / 2;
+    halo.position.y = -h / 2 + 0.08;
+    treeAccents.add(halo);
+
+    heart = createHeart();
+    treeAccents.add(heart);
+
+    mainGroup.add(treeAccents);
 }
 
-function createStar() {
+function createHeart() {
     const shape = new THREE.Shape();
-    const points = 5;
-    const outerRadius = 1.5;
-    const innerRadius = 0.7;
-
-    for (let i = 0; i < points * 2; i++) {
-        const angle = (i * Math.PI) / points + Math.PI / 2;
-        const r = i % 2 === 0 ? outerRadius : innerRadius;
-        const x = Math.cos(angle) * r;
-        const y = Math.sin(angle) * r;
-        if (i === 0) shape.moveTo(x, y);
-        else shape.lineTo(x, y);
-    }
+    shape.moveTo(0, -0.8);
+    shape.bezierCurveTo(-0.62, -0.12, -1.62, 0.5, -1.35, 1.34);
+    shape.bezierCurveTo(-1.12, 2.08, -0.22, 2.02, 0, 1.28);
+    shape.bezierCurveTo(0.22, 2.02, 1.12, 2.08, 1.35, 1.34);
+    shape.bezierCurveTo(1.62, 0.5, 0.62, -0.12, 0, -0.8);
     shape.closePath();
 
     const geometry = new THREE.ExtrudeGeometry(shape, {
-        depth: 0.4,
+        depth: 0.16,
         bevelEnabled: true,
-        bevelThickness: 0.1,
-        bevelSize: 0.1,
-        bevelSegments: 2,
+        bevelThickness: 0.12,
+        bevelSize: 0.09,
+        bevelSegments: 3,
+        curveSegments: 16,
     });
     geometry.center();
 
-    const material = new THREE.MeshStandardMaterial({
-        color: 0xffdd88,
-        emissive: 0xffaa00, emissiveIntensity: 1.0,
-        metalness: 1.0, roughness: 0,
+    heartMaterial = new THREE.MeshStandardMaterial({
+        color: 0xffb4e7,
+        emissive: 0xff58c8,
+        emissiveIntensity: 2.4,
+        roughness: 0.28,
+        metalness: 0.05,
+        toneMapped: false,
     });
 
-    const star = new THREE.Mesh(geometry, material);
-    star.position.set(0, CONFIG.particles.treeHeight / 2 + 1.2, 0);
-    return star;
+    const mesh = new THREE.Mesh(geometry, heartMaterial);
+    mesh.position.set(0, CONFIG.particles.treeHeight / 2 + 1.5, 0);
+    mesh.scale.setScalar(0.66);
+    return mesh;
 }
 
-/** 悬浮的金色尘埃，只在「散开」状态下可见。 */
+/** 非 TREE 状态隐藏缎带与树顶，让散开模式仍然是一片干净星云。 */
+export function updateTreeAccents(mode) {
+    if (treeAccents) treeAccents.visible = mode === 'TREE';
+}
+
+/** 让爱心始终朝向镜头，并做很轻的呼吸闪烁。 */
+export function updateStar() {
+    if (!heart || !heartMaterial) return;
+    heart.lookAt(camera.position);
+    heartMaterial.emissiveIntensity = 2.0 + 0.55 * Math.sin(clock.elapsedTime * 1.7);
+}
+
+/** 张掌散开时出现的淡粉色漂浮尘埃。 */
 export function createDust() {
     const count = CONFIG.particles.dustCount;
     if (!count) return;
 
-    const geometry = new THREE.TetrahedronGeometry(0.08, 0);
-    const material = new THREE.MeshBasicMaterial({ color: 0xffeebb, transparent: true, opacity: 0.8 });
+    const geometry = new THREE.TetrahedronGeometry(0.075, 0);
+    const material = new THREE.MeshBasicMaterial({
+        color: 0xffd9f5,
+        transparent: true,
+        opacity: 0.86,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+    });
     const instanced = makeInstancedMesh(geometry, material, count);
 
     for (let i = 0; i < count; i++) {
         const holder = new THREE.Object3D();
-        holder.scale.setScalar(0.5 + Math.random());
+        holder.scale.setScalar(0.45 + Math.random() * 1.1);
         particleSystem.push(new Particle(holder, 'DUST', true, { mesh: instanced, index: i }));
     }
 }
