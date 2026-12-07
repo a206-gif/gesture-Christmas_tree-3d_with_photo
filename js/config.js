@@ -25,6 +25,10 @@ export const CONFIG = {
         maxDistance: 62,
     },
 
+    colors: {
+        champagneGold: 0xc8a76a,
+    },
+
     photos: {
         maxCount: 120,
         loops: 3,
