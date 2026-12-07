@@ -3,23 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Grand Luxury Tree · 手势控制 3D 圣诞树</title>
-    <meta name="description" content="用手势和照片点亮的 3D 粒子圣诞树，基于 Three.js 与 MediaPipe。">
-    <meta name="theme-color" content="#050d1a">
+    <title>NOËL — A Memory Atelier</title>
+    <meta name="description" content="An immersive holiday atelier. Gather a Christmas tree with your hand, open it into a constellation, and bring your memories closer.">
+    <meta name="theme-color" content="#050907">
 
-    <!-- 分享到社交平台时的预览卡片 -->
     <meta property="og:type" content="website">
-    <meta property="og:title" content="Grand Luxury Tree · 手势控制 3D 圣诞树">
-    <meta property="og:description" content="挥挥手就能让这棵粒子圣诞树炸裂成星云，还能把你的照片挂上去。Three.js + MediaPipe，纯前端。">
+    <meta property="og:title" content="NOËL — A Memory Atelier">
+    <meta property="og:description" content="A cinematic, gesture-led Christmas experience made for your memories.">
     <meta property="og:url" content="https://a206-gif.github.io/gesture-Christmas_tree-3d_with_photo/">
     <meta property="og:image" content="https://a206-gif.github.io/gesture-Christmas_tree-3d_with_photo/assets/og-image.png">
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
     <meta name="twitter:card" content="summary_large_image">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&display=swap">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Manrope:wght@300;400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
 
     <script type="importmap">
@@ -35,67 +32,128 @@
 <body>
 
     <div id="loader">
-        <div class="spinner"></div>
-        <div class="loader-text">Loading Memories</div>
+        <div class="loader-mark"><span></span></div>
+        <div class="loader-text">NOËL <i>/</i> A MEMORY ATELIER</div>
     </div>
 
     <div id="canvas-container"></div>
 
     <div id="ui-layer">
-        <h1>Merry Christmas</h1>
+        <header class="topbar">
+            <a class="brand-lockup" href="#" aria-label="Noël Memory Atelier home">
+                <span class="brand-seal">N</span>
+                <span class="brand-name">NOËL</span>
+                <span class="brand-divider"></span>
+                <span class="brand-subtitle">A MEMORY<br>ATELIER</span>
+            </a>
+            <div class="topbar-edition">
+                <span class="edition-dot"></span>
+                <span>THE HOLIDAY EDITION</span>
+                <span class="edition-year">MMXXVI</span>
+            </div>
+        </header>
 
-        <div class="controls-wrapper">
-            <div class="btn-group">
-                <label class="upload-btn">
-                    Select Folder
-                    <input type="file" id="folder-input" webkitdirectory directory multiple>
-                </label>
+        <section class="hero-copy" aria-label="Experience introduction">
+            <p class="eyebrow"><span>01</span> &nbsp; AN INTERACTIVE HOLIDAY EXPERIENCE</p>
+            <h1>Keep a little<br><em>magic</em> close.</h1>
+            <p class="hero-description">
+                A tree made of light, shaped by your hands.<br>
+                Let this season's favourite moments<br>
+                find their place among the stars.
+            </p>
+            <div class="hero-rule"></div>
+            <p class="hero-footnote">MOVE TO REVEAL <b>·</b> CLOSE TO GATHER <b>·</b> PINCH TO REMEMBER</p>
+        </section>
 
-                <label class="upload-btn">
-                    Select Files
+        <aside class="controls-wrapper" aria-label="Memory controls">
+            <div class="panel-kicker">THE MEMORY STUDIO <span>✳</span></div>
+            <h2>Curate your tree.</h2>
+            <p class="panel-description">A few photographs turn this luminous tree into something entirely yours.</p>
+
+            <div class="btn-group upload-group">
+                <label class="upload-btn upload-primary">
+                    <span class="button-plus">＋</span>
+                    <span>Add photographs</span>
                     <input type="file" id="file-input" multiple accept="image/*">
                 </label>
+                <label class="upload-btn upload-secondary" aria-label="Select a folder of photographs">
+                    <span class="folder-glyph">↗</span>
+                    <span>Select folder</span>
+                    <input type="file" id="folder-input" webkitdirectory directory multiple>
+                </label>
             </div>
-            <div class="btn-group">
-                <button class="upload-btn" id="save-btn" type="button">Save Image</button>
-                <button class="upload-btn" id="help-btn" type="button">Controls</button>
+
+            <div class="panel-divider"></div>
+
+            <div class="btn-group utility-group">
+                <button class="upload-btn utility-button" id="save-btn" type="button">
+                    <span class="save-glyph">↗</span> Save artwork
+                </button>
+                <button class="upload-btn utility-button guide-button" id="help-btn" type="button">Guide <span>↗</span></button>
             </div>
-            <p class="hint-text">
-                拖拽旋转 · 滚轮缩放<br>
-                H 隐藏界面 · T 聚成树 · S 散开 · D 调试
-            </p>
-        </div>
+            <p class="panel-note"><span class="note-light"></span> YOUR PHOTOGRAPHS STAY IN THIS BROWSER</p>
+        </aside>
+
+        <section class="gesture-rail" aria-label="Gesture guide">
+            <div class="rail-heading">
+                <span>THE LANGUAGE OF LIGHT</span>
+                <span class="rail-heading-line"></span>
+                <span>THREE SIMPLE MOVES</span>
+            </div>
+            <div class="gesture-steps">
+                <div class="gesture-step">
+                    <span class="step-number">01</span>
+                    <span class="step-icon">✊</span>
+                    <span class="step-copy"><strong>GATHER</strong><small>Close your hand</small></span>
+                </div>
+                <div class="step-separator"></div>
+                <div class="gesture-step">
+                    <span class="step-number">02</span>
+                    <span class="step-icon">✋</span>
+                    <span class="step-copy"><strong>RELEASE</strong><small>Open your palm</small></span>
+                </div>
+                <div class="step-separator"></div>
+                <div class="gesture-step">
+                    <span class="step-number">03</span>
+                    <span class="step-icon">🤏</span>
+                    <span class="step-copy"><strong>REMEMBER</strong><small>Pinch to focus</small></span>
+                </div>
+            </div>
+        </section>
+
+        <div class="signature-note">A SEASON TO KEEP <span>✳</span> EST. MMXXVI</div>
     </div>
 
-    <!-- 首次进入的引导：不讲清楚要做什么手势，用户开了摄像头也只会发愣 -->
     <div id="onboarding" hidden>
         <div class="onboarding-card">
-            <h2>用手势控制这棵树</h2>
+            <div class="onboarding-ornament">✳</div>
+            <p class="onboarding-kicker">A QUIETLY MAGICAL EXPERIENCE</p>
+            <h2>Let your hands<br><em>tell the story.</em></h2>
+            <p class="onboarding-intro">Allow camera access, then try these three simple gestures.</p>
             <ul class="gesture-list">
                 <li>
                     <span class="gesture-emoji">✊</span>
-                    <strong>握拳</strong>
-                    <span>粒子聚合成圣诞树</span>
+                    <span class="gesture-index">01</span>
+                    <span class="gesture-text"><strong>Gather the light</strong><small>Close your hand to bring the particles together.</small></span>
                 </li>
                 <li>
-                    <span class="gesture-emoji">🖐️</span>
-                    <strong>张开手掌</strong>
-                    <span>炸裂成星云，左右移动手掌转动视角</span>
+                    <span class="gesture-emoji">✋</span>
+                    <span class="gesture-index">02</span>
+                    <span class="gesture-text"><strong>Set the stars free</strong><small>Open your palm to release the tree into a constellation.</small></span>
                 </li>
                 <li>
                     <span class="gesture-emoji">🤏</span>
-                    <strong>捏合手指</strong>
-                    <span>随机抓一张照片放大到眼前</span>
+                    <span class="gesture-index">03</span>
+                    <span class="gesture-text"><strong>Hold a memory close</strong><small>Pinch your fingers to bring a photograph forward.</small></span>
                 </li>
             </ul>
-            <p class="onboarding-note">
-                没有摄像头也能玩：拖拽旋转、滚轮缩放，<kbd>T</kbd> / <kbd>S</kbd> 切换形态。
-            </p>
-            <button class="upload-btn onboarding-start" id="onboarding-close" type="button">开始</button>
+            <p class="onboarding-note">No camera? Drag to rotate, scroll to zoom, and use <kbd>T</kbd> / <kbd>S</kbd> to change the scene.</p>
+            <button class="upload-btn onboarding-start" id="onboarding-close" type="button">Enter the atelier <span>→</span></button>
         </div>
     </div>
 
     <div id="webcam-wrapper">
+        <div class="camera-caption"><span class="camera-live-dot"></span> LIVE HAND TRACKING <span class="camera-caption-mark">NOËL / 01</span></div>
         <video id="webcam" autoplay playsinline muted></video>
         <div id="debug-info">—</div>
         <div id="status-info">Initializing…</div>
