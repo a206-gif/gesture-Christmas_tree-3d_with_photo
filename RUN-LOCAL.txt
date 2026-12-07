@@ -1,0 +1,41 @@
+PROJECT NOËL — LOCAL RUN GUIDE
+
+IMPORTANT
+Do not double-click index.html. Browser ES modules require an HTTP origin.
+This project now vendors Three.js r170 locally; it does not need jsDelivr/CDN access.
+
+WINDOWS
+1. Extract the entire ZIP folder.
+2. Double-click start-windows.bat.
+3. Your browser opens automatically.
+4. Keep the black terminal window open while using the site.
+5. Open the inspector at /tree-model-test.html (also linked from the page).
+6. Close the terminal window or press Ctrl+C to stop the server.
+
+If start-windows.bat says Node.js/Python is missing, install Node.js LTS:
+https://nodejs.org/
+
+MACOS / LINUX
+1. Extract the entire ZIP folder.
+2. In Terminal, run: chmod +x start-macos-linux.sh
+3. Run: ./start-macos-linux.sh
+4. Open http://127.0.0.1:8765/index.html
+
+MANUAL FALLBACK
+From this folder, run:
+  python -m http.server 8765 --bind 127.0.0.1
+Then visit:
+  http://127.0.0.1:8765/index.html
+  http://127.0.0.1:8765/tree-model-test.html
+
+DO NOT
+- Open index.html with file://
+- Move index.html away from css/, js/, or vendor/
+- Extract only the HTML file
+- Delete the vendor/three folder
+
+DEPENDENCIES
+- Three.js r170 is included at vendor/three/build/three.module.js
+- OrbitControls is included at vendor/three/examples/jsm/controls/OrbitControls.js
+- No npm install is required.
+- Google Fonts are optional; system font fallbacks are used if offline.
