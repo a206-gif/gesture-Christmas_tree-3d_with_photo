@@ -1,8 +1,5 @@
 /**
- * Three.js 场景搭建：渲染器、相机、灯光、环境贴图、Bloom 后期、鼠标轨道控制。
- *
- * 这里导出的 scene / camera / mainGroup 等是 ES Module 的 live binding，
- * 其他模块 import 后拿到的始终是 initScene() 赋值之后的实例。
+ * Three.js 场景：深夜星空、柔粉粒子辉光、轨道控制与后期 Bloom。
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -18,7 +15,6 @@ export let camera;
 export let renderer;
 export let composer;
 export let controls;
-/** 整棵树（装饰物 + 金尘 + 照片）都挂在这个 group 上，方便整体旋转。 */
 export let mainGroup;
 
 export const clock = new THREE.Clock();
@@ -28,20 +24,26 @@ export function initScene() {
 
     scene = new THREE.Scene();
     scene.background = new THREE.Color(CONFIG.colors.bg);
-    scene.fog = new THREE.FogExp2(CONFIG.colors.fog, 0.015);
+    scene.fog = new THREE.FogExp2(CONFIG.colors.fog, 0.0045);
 
     camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 1000);
     camera.position.set(0, 2, CONFIG.camera.z);
 
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+    });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.render.pixelRatio));
-    renderer.toneMapping = THREE.ReinhardToneMapping;
-    renderer.toneMappingExposure = 2.2;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.45;
     container.appendChild(renderer.domElement);
 
     mainGroup = new THREE.Group();
     scene.add(mainGroup);
+    applyCompositionOffset();
 
     setupEnvironment();
     setupLights();
@@ -51,6 +53,14 @@ export function initScene() {
     window.addEventListener('resize', onResize);
 }
 
+function applyCompositionOffset() {
+    if (!mainGroup || !camera) return;
+    // 把树放在画面中线略偏左的位置，为右侧祝福语留出稳定留白。
+    const offsetRatio = window.innerWidth >= 761 ? 0.20 : 0.14;
+    mainGroup.position.x = -offsetRatio * CONFIG.camera.z *
+        Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
+}
+
 function setupEnvironment() {
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -58,32 +68,28 @@ function setupEnvironment() {
 }
 
 function setupLights() {
-    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+    scene.add(new THREE.HemisphereLight(0xe9c4ee, 0x100817, 0.58));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.22));
 
-    const innerLight = new THREE.PointLight(0xffaa00, 2, 20);
-    innerLight.position.set(0, 5, 0);
-    mainGroup.add(innerLight);
+    const heartGlow = new THREE.PointLight(0xff9ddd, 34, 42, 1.7);
+    heartGlow.position.set(mainGroup.position.x, 9, 3);
+    scene.add(heartGlow);
 
-    const spotGold = new THREE.SpotLight(0xffcc66, 1200);
-    spotGold.position.set(30, 40, 40);
-    spotGold.angle = 0.5;
-    spotGold.penumbra = 0.5;
-    scene.add(spotGold);
+    const floorGlow = new THREE.PointLight(0xb95ac4, 26, 34, 1.8);
+    floorGlow.position.set(mainGroup.position.x, -11, 1);
+    scene.add(floorGlow);
 
-    // 祖母绿背光，营造深林般的轮廓层次
-    const spotBlue = new THREE.SpotLight(0x4c8b70, 720); // 柔和祖母绿轮廓光
-    spotBlue.position.set(-30, 20, -30);
-    scene.add(spotBlue);
+    const softFront = new THREE.DirectionalLight(0xffe7f7, 0.45);
+    softFront.position.set(0, 8, 24);
+    scene.add(softFront);
 
-    const fill = new THREE.DirectionalLight(0xffeebb, 0.8);
-    fill.position.set(0, 0, 50);
-    scene.add(fill);
+    const violetRim = new THREE.SpotLight(0xb47ce8, 460);
+    violetRim.position.set(-26, 17, -24);
+    violetRim.angle = 0.55;
+    violetRim.penumbra = 0.8;
+    scene.add(violetRim);
 }
 
-/**
- * 鼠标 / 触摸控制。
- * 之前的版本 import 了 OrbitControls 却从未实例化，所以没有摄像头时整个项目是不能交互的。
- */
 function setupControls() {
     controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -93,24 +99,21 @@ function setupControls() {
     controls.maxDistance = CONFIG.camera.maxDistance;
     controls.target.set(0, 2, 0);
 
-    // 用户拖拽时暂停树的自转，松手后恢复，避免两种旋转叠加导致晕眩。
     controls.addEventListener('start', () => { STATE.userControllingCamera = true; });
     controls.addEventListener('end', () => { STATE.userControllingCamera = false; });
-
     controls.update();
 }
 
 function setupPostProcessing() {
-    // Bloom 在所有档位都保留：这套「香槟金辉光」是项目的整个视觉基调，
-    // 关掉之后画面会立刻发灰发平。它的开销主要跟分辨率走，
-    // 所以低配档是靠降 pixelRatio 和粒子数来省，而不是砍掉辉光。
     const bloomPass = new UnrealBloomPass(
         new THREE.Vector2(window.innerWidth, window.innerHeight),
-        1.5, 0.4, 0.85
+        1.25,
+        0.72,
+        0.15
     );
-    bloomPass.threshold = 0.65;
-    bloomPass.strength = 0.5;
-    bloomPass.radius = 0.4;
+    bloomPass.threshold = 0.14;
+    bloomPass.strength = 1.28;
+    bloomPass.radius = 0.72;
 
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
@@ -122,4 +125,5 @@ function onResize() {
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
     composer.setSize(window.innerWidth, window.innerHeight);
+    applyCompositionOffset();
 }
