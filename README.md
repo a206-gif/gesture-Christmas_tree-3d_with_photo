@@ -1,8 +1,8 @@
 <div align="center">
 
-# NOËL — A Christmas Letter
+# Merry Christmas — A Winter Light Story
 
-**一棵由流动的粉紫色星尘慢慢汇聚而成的圣诞树。**
+**A silver stardust Christmas tree drawn beneath a flowing northern sky.**
 
 [**▶ 在线体验**](https://a206-gif.github.io/gesture-Christmas_tree-3d_with_photo/) · [English](README.en.md)
 
@@ -15,39 +15,29 @@
 
 ## 体验
 
-NOËL 是一张由 Three.js 驱动的动态圣诞贺卡。它不是手势切换的粒子玩具，而是一段自动播放、连续过渡的光粒动画：
+页面根据参考短片重建为一段自动播放的冬夜光影动画：
 
-1. 一颗柔亮光点划出弧形轨迹，留下细长的粒子尾迹。
-2. 尾迹舒展开来，逐渐沉降成一片缓慢旋转的星尘光云。
-3. 星尘从底部向上汇聚，连续形成树形粒子轮廓。
-4. 一条粉色螺旋光带沿树身延伸，树顶的爱心慢慢亮起。
-5. 成形后，粒子持续做轻柔的漂浮和呼吸变化，星空也保持低幅度闪烁。
+1. 一颗银白八芒星从画面左侧划过，留下流动光尾。
+2. 湖面上逐渐出现椭圆形星尘涟漪。
+3. 银白色粒子从底部向上聚拢，形成圣诞树。
+4. 多圈纤细的白色螺旋光线沿树身逐圈显现。
+5. 树顶星芒稳定下来，红、金、绿彩球，金色铃铛与雪花装饰逐渐亮起。
+6. 底部中央淡入手写体 **Merry Christmas**。
 
-整体采用深黑星空、柔粉、淡紫和珍珠白。Bloom 与高亮强度经过克制处理，避免刺眼的闪烁。
+背景由深蓝夜空、缓慢流动的青绿/蓝紫/洋红极光、远山剪影和湖面反光组成。粒子与星空保持细微漂浮，辉光控制在柔和范围内。
 
-## 功能
+## 操作
 
-- **连续粒子动画**：自动完成光点、星尘云、粒子树的形态演变，无需摄像头或手势操作。
-- **个人照片**：可上传多张照片，或一次选择整个文件夹，让照片沿树身悬挂。
-- **保存画面**：点击 Save 导出当前画面。
-- **视角控制**：鼠标拖拽旋转视角，滚轮缩放。
-- **隐藏界面**：按 H 隐藏文字和按钮，方便录屏或截图。
+无需摄像头或手势，打开页面即自动播放。
 
-## 添加自己的照片
-
-**页面上传**：点击 Add memories 选择图片，点击 Folder 选择整个文件夹。
-
-**自动加载**：将图片放进 images/，并在 images/manifest.json 列出文件名：
-
-~~~json
-["photo-01.jpg", "photo-02.jpg", "photo-03.png"]
-~~~
-
-没有 manifest 或图片无法读取时，会使用示例图片作为占位内容。页面上传的照片只在当前浏览器页面中处理，不会上传到服务器。
+- 按 U 选择照片。
+- 按 F 选择整个照片文件夹。
+- 上传的照片会作为额外回忆挂在树上。
+- 鼠标与触摸视角保持锁定，以保留参考短片的构图。
 
 ## 本地运行
 
-项目使用原生 ES Modules，需要通过本地 HTTP 服务运行，不要直接双击 index.html：
+项目使用原生 ES Modules，需要通过本地 HTTP 服务运行：
 
 ~~~bash
 python3 -m http.server 8000
@@ -57,27 +47,25 @@ python3 -m http.server 8000
 
 ## 技术
 
-- [Three.js 0.160](https://threejs.org/) — 3D 场景与粒子渲染
-- 原生 JavaScript ES Modules — 动画时间轴、照片布局与界面
-- Three.js EffectComposer / UnrealBloomPass — 克制的柔光效果
+- Three.js 0.160 — 粒子树、螺旋光线、星芒与装饰物
+- 原生 JavaScript ES Modules — 自动动画时间轴
+- CSS — 动态极光、远山剪影、湖面与排版
 
 ## 项目结构
 
 ~~~text
-index.html          页面入口
-css/style.css       页面排版与样式
+index.html          页面入口与左侧代码排版
+css/style.css       极光、山脉、湖面和手写标题
 js/
-  main.js           场景启动与连续动画循环
-  config.js         粒子数量、颜色和画质分档
-  scene.js          渲染器、相机、灯光和后期
-  tree.js           粒子树、螺旋光带、爱心与动画时间轴
-  particle.js       照片粒子的位置与运动
-  photos.js         照片加载和树身排布
-  snow.js           星空粒子
-  capture.js        画面导出
-  ui.js             上传、保存和简洁状态提示
-  utils.js          通用工具
-images/             示例照片与照片清单
+  main.js           自动动画循环
+  config.js         粒子数量、树形尺寸和画质
+  scene.js          透明 3D 图层、相机和柔光
+  tree.js           银白粒子树、螺旋线、八芒星、装饰物
+  particle.js       用户照片粒子
+  photos.js         照片导入与树身排布
+  snow.js           背景星空粒子
+  capture.js        图片导出模块
+  ui.js             旧版界面模块（当前电影构图不加载）
 ~~~
 
 ## License
