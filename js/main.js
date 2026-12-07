@@ -1,52 +1,62 @@
 /**
- * Scene entry point.
- * The particle animation runs on its own timeline; no camera or hand gesture
- * permission is requested. Photo uploading remains available.
+ * Automatic winter-light sequence. No webcam, no gesture state changes.
  */
 import { CONFIG, STATE, applyQuality } from './config.js';
 import { initScene, composer, controls, mainGroup, clock } from './scene.js';
 import { createTree, updateTreeAnimation } from './tree.js';
 import { createSnow, updateSnow } from './snow.js';
-import { initPhotos, loadInitialPhotos } from './photos.js';
+import { initPhotos, handleImageUpload } from './photos.js';
 import { updateParticles } from './particle.js';
-import { initUI, hideLoader, setStatus } from './ui.js';
 
 function boot() {
     const tier = applyQuality();
     console.info(
-        '[tree] 粒子画质：' + tier +
-        '（主树粒子 ' + CONFIG.particles.count +
-        ' / 星点 ' + CONFIG.particles.snowCount + '）'
+        '[NOËL] quality=' + tier +
+        ' · silver particles=' + CONFIG.particles.count +
+        ' · stars=' + CONFIG.particles.starCount
     );
 
     initScene();
     createTree();
     createSnow();
     initPhotos();
-    initUI();
+    initHiddenPhotoShortcuts();
 
     animate();
-    hideLoader();
-    loadInitialPhotos();
-    setStatus('光粒正在汇聚成树 · 可添加照片');
+}
+
+function initHiddenPhotoShortcuts() {
+    const files = document.getElementById('file-input');
+    const folder = document.getElementById('folder-input');
+
+    files?.addEventListener('change', handleImageUpload);
+    folder?.addEventListener('change', handleImageUpload);
+
+    window.addEventListener('keydown', (event) => {
+        if (event.metaKey || event.ctrlKey || event.altKey) return;
+        if (event.target instanceof HTMLInputElement) return;
+
+        const key = event.key.toLowerCase();
+        if (key === 'u') files?.click();
+        if (key === 'f') folder?.click();
+    });
 }
 
 function animate() {
     requestAnimationFrame(animate);
-    const dt = Math.min(clock.getDelta(), 0.1);
+    const dt = Math.min(clock.getDelta(), 0.08);
 
-    // The tree has a one-time reveal, then stays alive with soft particle motion.
     updateTreeAnimation();
+    updateSnow();
 
-    // Uploaded photographs remain attached to the tree without a gesture mode.
+    // Optional user photos remain attached to the tree, but the film itself
+    // starts clean and does not preload a sample portrait into the reference composition.
     mainGroup.updateMatrixWorld(true);
     updateParticles(dt, STATE.mode, null);
 
-    updateSnow();
-
     if (!STATE.userControllingCamera) {
-        mainGroup.rotation.y += dt * 0.035;
-        mainGroup.rotation.x += (0 - mainGroup.rotation.x) * 0.6 * dt;
+        mainGroup.rotation.y += dt * 0.008;
+        mainGroup.rotation.x += (0 - mainGroup.rotation.x) * 0.5 * dt;
     }
 
     controls.update();
