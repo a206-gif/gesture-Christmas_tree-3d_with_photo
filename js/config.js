@@ -1,37 +1,28 @@
 /**
- * Global configuration for the continuous cinematic particle scene.
+ * Parameters for the winter-light Christmas film.
  */
-
 export const CONFIG = {
-    colors: {
-        bg: 0x030108,
-        fog: 0x030108,
-        champagneGold: 0xe4a8d0,
-        deepGreen: 0x261629,
-        accentRed: 0x71345f,
-    },
-
     quality: {
-        high:   { count: 10500, snowCount: 1450, pixelRatio: 1.55 },
-        medium: { count: 7600,  snowCount: 1050, pixelRatio: 1.3 },
-        low:    { count: 4600,  snowCount: 650,  pixelRatio: 1 },
+        high:   { count: 24000, starCount: 950,  pixelRatio: 1.6 },
+        medium: { count: 16000, starCount: 700,  pixelRatio: 1.25 },
+        low:    { count: 9500,  starCount: 420,  pixelRatio: 1 },
     },
 
     particles: {
-        count: 7600,
-        snowCount: 1050,
-        treeHeight: 25,
-        treeRadius: 8.4,
+        count: 16000,
+        starCount: 700,
+        treeHeight: 15,
+        treeRadius: 7.25,
+        treeBaseY: -7.2,
     },
 
-    render: {
-        pixelRatio: 1.3,
-    },
+    render: { pixelRatio: 1.25 },
 
     camera: {
-        z: 43,
-        minDistance: 14,
-        maxDistance: 105,
+        z: 40,
+        fov: 35,
+        minDistance: 24,
+        maxDistance: 62,
     },
 
     photos: {
@@ -62,8 +53,8 @@ export function applyQuality() {
     const forced = new URLSearchParams(location.search).get('quality');
     const valid = forced !== null && Object.prototype.hasOwnProperty.call(CONFIG.quality, forced);
     const tier = valid ? forced : detectTier();
-    const { count, snowCount, pixelRatio } = CONFIG.quality[tier];
-    Object.assign(CONFIG.particles, { count, snowCount });
+    const { count, starCount, pixelRatio } = CONFIG.quality[tier];
+    Object.assign(CONFIG.particles, { count, starCount });
     Object.assign(CONFIG.render, { pixelRatio });
     CONFIG.activeQuality = tier;
     return tier;
