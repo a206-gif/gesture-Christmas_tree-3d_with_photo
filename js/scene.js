@@ -1,13 +1,11 @@
 /**
- * Three.js render scene: deep-black starry atmosphere, restrained pink glow,
- * and a stable left-of-centre composition for the Christmas greeting.
+ * Transparent Three.js layer above the CSS northern-lights landscape.
  */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 import { CONFIG, STATE } from './config.js';
 
@@ -22,19 +20,23 @@ export const clock = new THREE.Clock();
 
 export function initScene() {
     const container = document.getElementById('canvas-container');
-    scene = new THREE.Scene();
-    scene.background = new THREE.Color(CONFIG.colors.bg);
 
-    camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 1000);
-    camera.position.set(0, 2, CONFIG.camera.z);
+    scene = new THREE.Scene();
+    scene.background = null;
+
+    camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, window.innerWidth / window.innerHeight, 0.1, 240);
+    camera.position.set(0, 0.25, CONFIG.camera.z);
+    camera.lookAt(0, 0.15, 0);
 
     renderer = new THREE.WebGLRenderer({
         antialias: true,
         alpha: true,
         powerPreference: 'high-performance',
+        premultipliedAlpha: false,
     });
+    renderer.setClearColor(0x000000, 0);
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, CONFIG.render.pixelRatio));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CONFIG.render.pixelRatio));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
@@ -42,9 +44,7 @@ export function initScene() {
 
     mainGroup = new THREE.Group();
     scene.add(mainGroup);
-    applyCompositionOffset();
 
-    setupEnvironment();
     setupLights();
     setupControls();
     setupPostProcessing();
@@ -52,63 +52,45 @@ export function initScene() {
     window.addEventListener('resize', onResize);
 }
 
-function applyCompositionOffset() {
-    if (!mainGroup || !camera) return;
-    const offsetRatio = window.innerWidth >= 761 ? 0.19 : 0.12;
-    mainGroup.position.x = -offsetRatio * CONFIG.camera.z *
-        Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
-}
-
-function setupEnvironment() {
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
-}
-
 function setupLights() {
-    scene.add(new THREE.HemisphereLight(0xe4c5dc, 0x100a18, 0.28));
-    scene.add(new THREE.AmbientLight(0xffffff, 0.14));
+    scene.add(new THREE.HemisphereLight(0xd7e9ff, 0x15233a, 0.42));
+    scene.add(new THREE.AmbientLight(0xb6cce8, 0.18));
 
-    const softPink = new THREE.PointLight(0xc87cb4, 8, 34, 2);
-    softPink.position.set(-5, 8, 3);
-    mainGroup.add(softPink);
+    const coolKey = new THREE.DirectionalLight(0xdbeeff, 0.62);
+    coolKey.position.set(-5, 12, 22);
+    scene.add(coolKey);
 
-    const softLilac = new THREE.PointLight(0x9271bd, 5, 30, 2);
-    softLilac.position.set(7, -4, -8);
-    mainGroup.add(softLilac);
-
-    const front = new THREE.DirectionalLight(0xffe8f6, 0.18);
-    front.position.set(0, 5, 28);
-    scene.add(front);
+    const rim = new THREE.PointLight(0xb8d7ff, 4, 36, 2);
+    rim.position.set(0, 3, -7);
+    mainGroup.add(rim);
 }
 
 function setupControls() {
     controls = new OrbitControls(camera, renderer.domElement);
+    controls.enabled = false; // The composition stays locked like the reference film.
     controls.enableDamping = true;
-    controls.dampingFactor = 0.055;
+    controls.dampingFactor = 0.045;
     controls.enablePan = false;
     controls.minDistance = CONFIG.camera.minDistance;
     controls.maxDistance = CONFIG.camera.maxDistance;
-    controls.target.set(0, 1.5, 0);
-    controls.addEventListener('start', () => { STATE.userControllingCamera = true; });
-    controls.addEventListener('end', () => { STATE.userControllingCamera = false; });
+    controls.target.set(0, 0.15, 0);
     controls.update();
 }
 
 function setupPostProcessing() {
-    const bloomPass = new UnrealBloomPass(
+    const bloom = new UnrealBloomPass(
         new THREE.Vector2(window.innerWidth, window.innerHeight),
-        0.42,
-        0.42,
-        0.78
+        0.36,
+        0.34,
+        0.82
     );
-    bloomPass.threshold = 0.78;
-    bloomPass.strength = 0.36;
-    bloomPass.radius = 0.38;
+    bloom.threshold = 0.84;
+    bloom.strength = 0.28;
+    bloom.radius = 0.32;
 
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(bloomPass);
+    composer.addPass(bloom);
 }
 
 function onResize() {
@@ -116,5 +98,4 @@ function onResize() {
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
     composer.setSize(window.innerWidth, window.innerHeight);
-    applyCompositionOffset();
 }
