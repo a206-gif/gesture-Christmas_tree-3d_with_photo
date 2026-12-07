@@ -70,8 +70,8 @@ function setupLights() {
     spotGold.penumbra = 0.5;
     scene.add(spotGold);
 
-    // 蓝色背光，营造月光感
-    const spotBlue = new THREE.SpotLight(0x6688ff, 800);
+    // 祖母绿背光，营造深林般的轮廓层次
+    const spotBlue = new THREE.SpotLight(0x4c8b70, 720); // 柔和祖母绿轮廓光
     spotBlue.position.set(-30, 20, -30);
     scene.add(spotBlue);
 
