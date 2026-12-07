@@ -1,74 +1,77 @@
 /**
- * 飘雪。挂在 scene 而非 mainGroup 上，所以树旋转时雪不会跟着转。
+ * A quiet star field behind the tree.
+ * Stars breathe gently in place; they do not fall like snow or flicker harshly.
  */
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { scene, clock } from './scene.js';
-import { createSnowflakeTexture } from './utils.js';
 
-const AREA = { x: 100, y: 60, z: 60 };
-const RESET_BELOW = -30;
-const RESET_TO = 30;
-
-let snowSystem = null;
-/**
- * 每片雪花的下落速度与摆动幅度。
- * 原来这些值被塞进了名为 `userData` 的 BufferAttribute —— 着色器根本用不到，
- * 却每帧都占着显存。放在普通数组里就好。
- */
-let fallSpeeds = null;
-let swayAmounts = null;
+let starField = null;
+let starMaterial = null;
 
 export function createSnow() {
     const count = CONFIG.particles.snowCount;
     const positions = new Float32Array(count * 3);
-    fallSpeeds = new Float32Array(count);
-    swayAmounts = new Float32Array(count);
+    const sizes = new Float32Array(count);
+    const phases = new Float32Array(count);
+    const tones = new Float32Array(count);
 
     for (let i = 0; i < count; i++) {
-        positions[i * 3] = THREE.MathUtils.randFloatSpread(AREA.x);
-        positions[i * 3 + 1] = THREE.MathUtils.randFloatSpread(AREA.y);
-        positions[i * 3 + 2] = THREE.MathUtils.randFloatSpread(AREA.z);
-
-        fallSpeeds[i] = 6 + Math.random() * 12;   // 单位/秒
-        swayAmounts[i] = 0.1 + Math.random() * 0.5;
+        const k = i * 3;
+        positions[k] = THREE.MathUtils.randFloatSpread(92);
+        positions[k + 1] = THREE.MathUtils.randFloatSpread(56);
+        positions[k + 2] = -18 - Math.random() * 52;
+        sizes[i] = 0.55 + Math.random() * 0.9;
+        phases[i] = Math.random() * Math.PI * 2;
+        tones[i] = Math.random();
     }
 
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+    geometry.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+    geometry.setAttribute('aTone', new THREE.BufferAttribute(tones, 1));
 
-    const material = new THREE.PointsMaterial({
-        color: 0xffffff,
-        size: 0.4,
-        map: createSnowflakeTexture(),
+    starMaterial = new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 } },
+        vertexShader: [
+            "attribute float aSize;",
+            "attribute float aPhase;",
+            "attribute float aTone;",
+            "uniform float uTime;",
+            "varying float vAlpha;",
+            "varying float vTone;",
+            "void main() {",
+            "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
+            "  gl_Position = projectionMatrix * mv;",
+            "  float breath = 0.82 + 0.18 * sin(uTime * 0.35 + aPhase);",
+            "  gl_PointSize = aSize * breath * (30.0 / max(25.0, -mv.z));",
+            "  vAlpha = 0.18 + 0.24 * (0.5 + 0.5 * sin(uTime * 0.28 + aPhase));",
+            "  vTone = aTone;",
+            "}"
+        ].join("\n"),
+        fragmentShader: [
+            "varying float vAlpha;",
+            "varying float vTone;",
+            "void main() {",
+            "  float r = length(gl_PointCoord - 0.5);",
+            "  float edge = 1.0 - smoothstep(0.18, 0.5, r);",
+            "  vec3 cool = vec3(0.68, 0.64, 0.78);",
+            "  vec3 warm = vec3(0.92, 0.73, 0.86);",
+            "  vec3 color = mix(cool, warm, vTone);",
+            "  gl_FragColor = vec4(color, edge * vAlpha);",
+            "}"
+        ].join("\n"),
         transparent: true,
-        opacity: 0.8,
-        blending: THREE.AdditiveBlending,
         depthWrite: false,
+        blending: THREE.NormalBlending,
     });
 
-    snowSystem = new THREE.Points(geometry, material);
-    snowSystem.frustumCulled = false;
-    scene.add(snowSystem);
+    starField = new THREE.Points(geometry, starMaterial);
+    starField.frustumCulled = false;
+    scene.add(starField);
 }
 
-export function updateSnow(dt) {
-    if (!snowSystem) return;
-
-    const positions = snowSystem.geometry.attributes.position.array;
-    const t = clock.elapsedTime;
-
-    for (let i = 0; i < CONFIG.particles.snowCount; i++) {
-        // 乘 dt：原实现每帧固定位移，144Hz 屏幕上雪会下得比 60Hz 快一倍多
-        positions[i * 3 + 1] -= fallSpeeds[i] * dt;
-        positions[i * 3] += Math.sin(t * 2 + i) * swayAmounts[i] * dt;
-
-        if (positions[i * 3 + 1] < RESET_BELOW) {
-            positions[i * 3] = THREE.MathUtils.randFloatSpread(AREA.x);
-            positions[i * 3 + 1] = RESET_TO;
-            positions[i * 3 + 2] = THREE.MathUtils.randFloatSpread(AREA.z);
-        }
-    }
-
-    snowSystem.geometry.attributes.position.needsUpdate = true;
+export function updateSnow() {
+    if (starMaterial) starMaterial.uniforms.uTime.value = clock.elapsedTime;
 }
