@@ -1,23 +1,15 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NOËL — A Christmas Letter</title>
-    <meta name="description" content="A Christmas tree slowly formed from flowing pink light particles.">
-    <meta name="theme-color" content="#030108">
-    <meta property="og:type" content="website">
-    <meta property="og:title" content="NOËL — A Christmas Letter">
-    <meta property="og:description" content="A soft, continuous particle Christmas tree.">
-    <meta property="og:url" content="https://a206-gif.github.io/gesture-Christmas_tree-3d_with_photo/">
-    <meta property="og:image" content="https://a206-gif.github.io/gesture-Christmas_tree-3d_with_photo/assets/og-image.png">
-    <meta name="twitter:card" content="summary_large_image">
-
+    <title>Merry Christmas — A Winter Light Story</title>
+    <meta name="theme-color" content="#061124">
+    <meta name="description" content="A Christmas tree slowly drawn from silver stardust beneath a flowing northern sky.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Great+Vibes&family=IBM+Plex+Mono:wght@300;400&family=Manrope:wght@300;400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=IBM+Plex+Mono:wght@300;400&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
-
     <script type="importmap">
     {
         "imports": {
@@ -28,71 +20,63 @@
     </script>
 </head>
 <body>
-    <div id="loader">
-        <div class="loader-orbit"><span></span></div>
-        <div class="loader-wordmark">NOËL <i>·</i> A CHRISTMAS LETTER</div>
+    <div id="winter-sky" aria-hidden="true">
+        <div class="aurora aurora-top"></div>
+        <div class="aurora aurora-fold"></div>
+        <div class="mountain-range mountain-back"></div>
+        <div class="mountain-range mountain-front"></div>
+        <div class="horizon-line"></div>
+        <div class="winter-lake"></div>
+        <div class="aurora aurora-reflection"></div>
+        <div class="lake-shimmer"></div>
     </div>
 
-    <div id="canvas-container" aria-hidden="true"></div>
+    <div id="canvas-container"></div>
 
-    <main id="ui-layer">
-        <header class="micro-brand">
-            <span class="micro-brand-name">NOËL</span>
-            <span class="micro-brand-separator"></span>
-            <span class="micro-brand-subtitle">A CHRISTMAS LETTER <b>—</b> MMXXVI</span>
-        </header>
+    <aside class="code-poem" aria-hidden="true">
+        <div class="code-lines">
+            <p><span>def</span> ember(speed, angle, age):</p>
+            <p class="indent">reach = 1 - exp(-1.6 * age)</p>
+            <p class="indent">x = speed * cos(angle) * reach</p>
+            <p class="indent">y = speed * sin(angle) * reach</p>
+            <p class="indent">return x, y + 0.14 * age ** 2</p>
+            <p class="gap"></p>
+            <p><span>def</span> bloom(distance, radius):</p>
+            <p class="indent">falloff = distance / radius</p>
+            <p class="indent">return exp(-falloff ** 2)</p>
+            <p class="gap"></p>
+            <p><span>def</span> starlight(angle, time):</p>
+            <p class="indent">pulse = 0.86 + 0.14 * cos(time)</p>
+            <p class="indent">rays = abs(cos(4 * angle))</p>
+            <p class="indent">return pulse * rays ** 12</p>
+            <p class="gap"></p>
+            <p><span>def</span> garland(height, time):</p>
+            <p class="indent">turn = 10 * pi * height</p>
+            <p class="indent">phase = turn + time * 0.25</p>
+            <p class="indent">radius = 1 - height</p>
+            <p class="indent">return radius * cos(phase), height</p>
+            <p class="gap"></p>
+            <p><span>def</span> snowflake(index, time, height):</p>
+            <p class="indent">drift = sin(index + time * 0.18)</p>
+            <p class="indent">fall = (index * time * 0.03) % 1</p>
+            <p class="indent">return drift, height - fall</p>
+            <p class="gap"></p>
+            <p><span>def</span> shimmer(seed, time):</p>
+            <p class="indent">wave = 0.5 + 0.5 * sin(seed + time)</p>
+            <p class="indent">return 0.2 + 0.8 * wave ** 6</p>
+            <p class="gap"></p>
+            <p><span>def</span> ripple(angle, time):</p>
+            <p class="indent">return 1 - 0.02 * sin(3 * angle - time)</p>
+            <p class="gap"></p>
+            <p>from winter import wonder</p>
+            <p>from light import forever</p>
+        </div>
+    </aside>
 
-        <aside class="code-note" aria-hidden="true">
-            <div class="code-note-heading"><span>noel.js</span><span class="code-live-dot"></span></div>
-            <div class="code-rule"></div>
-            <p><span class="line-no">01</span><span class="code-comment">// Christmas Eve</span></p>
-            <p><span class="line-no">02</span><span><em>const</em> tree = <b>new</b> Promise();</span></p>
-            <p><span class="line-no">03</span><span></span></p>
-            <p><span class="line-no">04</span><span><em>await</em> light.open();</span></p>
-            <p><span class="line-no">05</span><span><em>await</em> dust.spiral();</span></p>
-            <p><span class="line-no">06</span><span><em>await</em> memories.gather();</span></p>
-            <p><span class="line-no">07</span><span></span></p>
-            <p><span class="line-no">08</span><span>tree.formFrom(dust);</span></p>
-            <p><span class="line-no">09</span><span>dust.trace(ribbon);</span></p>
-            <p><span class="line-no">10</span><span>tree.top = <strong>"♥"</strong>;</span></p>
-            <p><span class="line-no">11</span><span></span></p>
-            <p><span class="line-no">12</span><span>write(<strong>"Merry Christmas"</strong>);</span></p>
-            <div class="code-note-foot">LIGHT / MEMORY / WONDER</div>
-        </aside>
+    <div class="greeting" id="greeting" aria-label="Merry Christmas">Merry Christmas</div>
 
-        <section class="holiday-letter" aria-label="Christmas greeting">
-            <div class="letter-overline"><span></span> A NOTE FOR THIS SEASON</div>
-            <h1 class="letter-title">Merry Christmas</h1>
-            <p class="letter-to">To: 亲爱的你</p>
-            <div class="letter-message">
-                <p>圣诞快乐！</p>
-                <p>但愿这个冬天，爱与灯光同在，<br>
-                在无法预知的未来里，<br>
-                我们平安就好。</p>
-                <p>愿每个平凡的日子，<br>
-                都有温柔相伴。</p>
-            </div>
-            <div class="letter-signoff">WITH LOVE, <span>NOËL</span></div>
-        </section>
-
-        <div class="bottom-caption">A LITTLE WONDER, MADE OF LIGHT</div>
-
-        <nav class="control-dock" aria-label="Memory controls">
-            <label class="dock-action dock-upload" title="Add photographs">
-                <span class="dock-icon">＋</span><span>Add memories</span>
-                <input type="file" id="file-input" multiple accept="image/*">
-            </label>
-            <label class="dock-action" title="Select a folder of photographs">
-                <span class="dock-icon">↗</span><span>Folder</span>
-                <input type="file" id="folder-input" webkitdirectory directory multiple>
-            </label>
-            <button class="dock-action" id="save-btn" type="button" title="Save artwork">
-                <span class="dock-icon">↓</span><span>Save</span>
-            </button>
-        </nav>
-        <div class="privacy-note"><span></span> YOUR PHOTOGRAPHS STAY IN THIS BROWSER</div>
-        <div id="status-info" role="status" aria-live="polite"></div>
-    </main>
+    <input id="file-input" type="file" accept="image/*" multiple hidden>
+    <input id="folder-input" type="file" accept="image/*" webkitdirectory directory multiple hidden>
 
     <script type="module" src="js/main.js"></script>
 </body>
