@@ -13,7 +13,7 @@ export const CONFIG = {
         starCount: 700,
         treeHeight: 15,
         treeRadius: 7.25,
-        treeBaseY: -7.2,
+        treeBaseY: -6.4,
     },
 
     render: { pixelRatio: 1.25 },
