@@ -1,30 +1,409 @@
-(() => {
-'use strict';
-const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d',{alpha:true,desynchronized:true}),greeting=document.getElementById('greeting');
-const TAU=Math.PI*2,clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),smooth=(a,b,x)=>{let v=clamp((x-a)/(b-a));return v*v*(3-2*v)};
-let W=0,H=0,D=1,stars=[],dust=[],ornaments=[],start=performance.now();
-const rand=(()=>{let s=173891;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}})();
-function resize(){W=innerWidth;H=innerHeight;D=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(D,0,0,D,0,0);makePoints()}
-function makePoints(){
- stars=Array.from({length:Math.round(clamp(W*H/6800,100,340))},()=>({x:rand()*W,y:rand()*H*.88,r:.35+rand()*.9,p:rand()*TAU,a:.18+rand()*.5}));
- const n=Math.round(clamp(W*H/125,7000,18000));
- dust=Array.from({length:n},()=>({h:Math.pow(rand(),.82),a:rand()*TAU,r:Math.sqrt(rand()),p:rand()*TAU,s:(.35+rand()*.95)*W/640,o:.2+rand()*.7,c:rand(),cross:rand()>.99}));
- ornaments=[[.17,.72,'gold'],[.25,2.18,'red'],[.33,4.72,'gold'],[.41,1.46,'green'],[.49,3.58,'gold'],[.57,5.28,'red'],[.65,2.38,'gold'],[.72,4.25,'green'],[.8,1.02,'gold'],[.87,5.62,'red'],[.93,2.88,'gold']];
+/**
+ * js/main.js
+ * Project Noël — Phase 2 Full Scene Integration
+ *
+ * Integrates:
+ *   - 5-Layer Procedural High-Detail 3D Spruce Tree (Trunk, 96 Primary, ~384 Secondary,
+ *     ~1,986 Tertiary Twigs, 126,000 Individual 3D Needles, 36,000 Branch-Anchored Stardust,
+ *     Tip Frost Highlights, Independent 7.65-Turn 3D Spiral Garland)
+ *   - 3D Faceted Crystal Hero/Topper Star + 8-Ray Starburst + Golden Wireframe Bells +
+ *     6-Pointed Crystal Snowflakes + Glossy Baubles
+ *   - Original 4K Polar Night Environment (Midnight Sky, Multi-Curtain Aurora Borealis,
+ *     Starfield, Low-Poly Mountains, Frozen Lake Aurora Reflection, Drifting Snow)
+ *   - Full 0-20s Timeline Controls, 4 Themes (Default: Original Ice-Silver), Winter Chimes Audio,
+ *     Subtle 3D Camera Drag-Inspect (double-click to reset), and URL capture hooks (?t= & ?capture=1)
+ */
+
+import * as THREE from 'three';
+import { DEFAULT_THEME, getTheme, THEMES } from './tree/ThemeConfig.js';
+import { generateSpruceTree } from './tree/TreeGenerator.js';
+import { createBranchLayers } from './tree/BranchGeometry.js';
+import { createNeedleLayer } from './tree/NeedleInstancing.js';
+import { createStardustLayer, createBaseRippleRings } from './tree/TreeParticles.js';
+import { createSpiralGarland } from './tree/SpiralGarland.js';
+import { createTreeOrnaments } from './tree/TreeOrnaments.js';
+import { evaluateTimeline, TOTAL_DURATION } from './tree/TreeAnimation.js';
+import { createEnvironmentScene } from './scene/EnvironmentScene.js';
+import { WinterChimesAudio } from './scene/AudioChimes.js';
+
+// -----------------------------------------------------------------------------
+// URL PARAMS (Optional deterministic frame inspection: ?t=14&theme=silver&capture=1)
+// -----------------------------------------------------------------------------
+const urlParams = new URLSearchParams(window.location.search);
+const initialThemeId = THEMES[urlParams.get('theme')] ? urlParams.get('theme') : DEFAULT_THEME;
+const captureMode = urlParams.get('capture') === '1';
+const forcedTimeParam = urlParams.get('t');
+const hasForcedTime = forcedTimeParam !== null && !Number.isNaN(parseFloat(forcedTimeParam));
+
+if (captureMode) {
+  document.body.classList.add('capture-mode');
 }
-function M(){return{cx:W/2,base:H*.785,top:H*.165,ht:H*.62,rx:Math.min(W*.215,H*.43),turns:8.3}}
-function topH(t){return .38+.62*Math.pow(clamp((t-2.05)/5.95),1.18)}
-function point(h,m){const ph=-Math.PI/2-.5*m.turns*TAU,a=ph+h*m.turns*TAU,r=m.rx*Math.pow(1-h,.88)+W*.002;return{x:m.cx+Math.sin(a)*r,y:m.base-h*m.ht+Math.cos(a)*r*.105}}
-function starfield(t){ctx.save();for(const s of stars){ctx.globalAlpha=s.a*(.64+.36*Math.sin(t*.6+s.p));ctx.fillStyle='#dcecff';ctx.beginPath();ctx.arc(s.x+Math.sin(t*.08+s.p)*1.6,s.y+Math.cos(t*.06+s.p)*.9,s.r,0,TAU);ctx.fill()}ctx.restore()}
-function ground(t,m){const a=smooth(1.1,5.7,t);if(!a)return;ctx.save();ctx.translate(m.cx,m.base+H*.012);ctx.globalCompositeOperation='screen';const rings=[[m.rx*1.95,H*.031,.18],[m.rx*1.57,H*.023,.22],[m.rx*1.22,H*.016,.17]];rings.forEach(([x,y,o])=>{ctx.beginPath();ctx.ellipse(0,0,x,y,0,0,TAU);ctx.strokeStyle='rgba(139,183,224,'+(o*a)+')';ctx.lineWidth=Math.max(.65,W/2200);ctx.shadowColor='rgba(155,200,245,.4)';ctx.shadowBlur=Math.max(2,W*.003);ctx.stroke()});ctx.shadowBlur=0;for(let i=0;i<66;i++){let q=i%3,ang=i/66*TAU+t*.018,r=rings[q][0]*(.985+.025*Math.sin(i*12.2));ctx.globalAlpha=a*(.08+.18*(.5+.5*Math.sin(i*4.7+t*.9)));ctx.fillStyle='#d8eaff';ctx.beginPath();ctx.arc(Math.cos(ang)*r,Math.sin(ang)*rings[q][1],Math.max(.45,W*.00042),0,TAU);ctx.fill()}ctx.restore()}
-function particles(t,m,b){if(b<=0)return;ctx.save();ctx.globalCompositeOperation='screen';const bins=Array.from({length:15},()=>[]);for(const p of dust){if(p.h>b)continue;const max=m.rx*.8*Math.pow(1-p.h,.83),r=max*p.r,y=m.base-p.h*m.ht+Math.sin(p.a)*r*.1+Math.cos(t*.3+p.p)*.55,x=m.cx+Math.cos(p.a)*r+Math.sin(t*.36+p.p)*Math.max(.35,W*.00075),v=p.o*(.66+.34*Math.sin(t*1.25+p.p*2.1)),c=p.c<.18?0:p.c<.55?1:2,k=Math.min(4,Math.floor(v*5));bins[c*5+k].push([x,y,p.s*(.58+v*.44)])}bins.forEach((a,i)=>{if(!a.length)return;ctx.globalAlpha=((i%5)+.5)/5;ctx.fillStyle=Math.floor(i/5)===0?'#9ebee7':Math.floor(i/5)===1?'#c6dcf6':'#edf6ff';ctx.beginPath();for(const p of a){ctx.moveTo(p[0]+p[2],p[1]);ctx.arc(p[0],p[1],p[2],0,TAU)}ctx.fill()});ctx.strokeStyle='rgba(225,240,255,.56)';ctx.lineWidth=Math.max(.5,W*.00042);for(let i=0;i<dust.length;i+=73){const p=dust[i];if(!p.cross||p.h>b)continue;const r=m.rx*.8*Math.pow(1-p.h,.83)*p.r,x=m.cx+Math.cos(p.a)*r,y=m.base-p.h*m.ht+Math.sin(p.a)*r*.1,z=Math.max(1,W*.0011);ctx.globalAlpha=.12+.18*(.5+.5*Math.sin(t*1.4+p.p));ctx.beginPath();ctx.moveTo(x-z,y);ctx.lineTo(x+z,y);ctx.moveTo(x,y-z);ctx.lineTo(x,y+z);ctx.stroke()}ctx.restore()}
-function spiral(p,m){if(p<=0)return;let n=Math.max(60,Math.floor(1400*p));ctx.save();ctx.globalCompositeOperation='screen';ctx.beginPath();for(let i=0;i<=n;i++){let q=point(p*i/n,m);if(!i)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y)}ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='rgba(143,190,241,.30)';ctx.lineWidth=Math.max(5,W*.0046);ctx.shadowColor='rgba(142,193,249,.85)';ctx.shadowBlur=Math.max(8,W*.012);ctx.stroke();ctx.strokeStyle='rgba(218,236,255,.96)';ctx.lineWidth=Math.max(1.1,W*.00095);ctx.shadowBlur=Math.max(2,W*.003);ctx.stroke();ctx.strokeStyle='rgba(255,255,255,.62)';ctx.lineWidth=Math.max(.5,W*.00035);ctx.shadowBlur=0;ctx.stroke();ctx.restore()}
-function bez(p0,p1,p2,p3,u){let q=1-u;return{x:q*q*q*p0.x+3*q*q*u*p1.x+3*q*u*u*p2.x+u*u*u*p3.x,y:q*q*q*p0.y+3*q*q*u*p1.y+3*q*u*u*p2.y+u*u*u*p3.y}}
-function flight(t){return bez({x:W*.425,y:H*.705},{x:W*.36,y:H*.66},{x:W*.23,y:H*.50},{x:W*.16,y:H*.55},smooth(0,2.15,t))}
-function starPos(t,m){if(t<2.15)return flight(t);const keys=[[2.15,.16,.55],[4,.35,.47],[6,.55,.30],[8,.50,.12]];for(let i=0;i<keys.length-1;i++){let a=keys[i],b=keys[i+1];if(t<=b[0]){let q=smooth(a[0],b[0],t);return{x:W*(a[1]+(b[1]-a[1])*q),y:H*(a[2]+(b[2]-a[2])*q)}}}return{x:W*.5,y:H*.12}}
-function flightTrail(t){if(t<.12||t>4.15)return;let fade=1-smooth(2.75,4.25,t),end=smooth(0,2.15,t),p0={x:W*.425,y:H*.705},p1={x:W*.36,y:H*.66},p2={x:W*.23,y:H*.50},p3={x:W*.16,y:H*.55};ctx.save();ctx.globalCompositeOperation='screen';ctx.beginPath();for(let i=0;i<=90*end;i++){let q=bez(p0,p1,p2,p3,i/90);if(!i)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y)}ctx.strokeStyle='rgba(144,192,245,'+(.36*fade)+')';ctx.lineWidth=Math.max(3,W*.0028);ctx.shadowColor='rgba(151,198,255,.85)';ctx.shadowBlur=12*fade;ctx.stroke();ctx.strokeStyle='rgba(242,248,255,'+(.9*fade)+')';ctx.lineWidth=Math.max(1,W*.0008);ctx.shadowBlur=5*fade;ctx.stroke();ctx.restore()}
-function drawStar(x,y,t,s){ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(t*.7)*.025);ctx.globalCompositeOperation='screen';ctx.shadowColor='rgba(205,231,255,.95)';ctx.shadowBlur=s*1.5;ctx.beginPath();for(let i=0;i<16;i++){let a=-Math.PI/2+i*Math.PI/8,r=i%2?s*.25:s,xx=Math.cos(a)*r,yy=Math.sin(a)*r;if(!i)ctx.moveTo(xx,yy);else ctx.lineTo(xx,yy)}ctx.closePath();ctx.fillStyle='#eef7ff';ctx.fill();ctx.shadowBlur=s*.65;ctx.strokeStyle='rgba(225,241,255,.85)';ctx.lineWidth=Math.max(.7,s*.045);ctx.beginPath();[[0,-2.5],[0,2.3],[-2.4,0],[2.4,0],[-1.5,-1.5],[1.5,1.5],[1.5,-1.5],[-1.5,1.5]].forEach(([a,b])=>{ctx.moveTo(a*s*.28,b*s*.28);ctx.lineTo(a*s,b*s)});ctx.stroke();ctx.restore()}
-function decor(t,m){let a=smooth(7.4,9.3,t);if(!a)return;ctx.save();ctx.globalCompositeOperation='screen';for(const [h,ang,c] of ornaments){let r=m.rx*.8*Math.pow(1-h,.83)*.78,x=m.cx+Math.cos(ang+h*m.turns*TAU)*r,y=m.base-h*m.ht+Math.sin(ang+h*m.turns*TAU)*r*.09,s=Math.max(2.2,W*.0038),col=c==='gold'?'#e8c77f':c==='red'?'#b84b52':'#65a88a';ctx.globalAlpha=a*(.75+.25*Math.sin(t*1.3+h*13));ctx.fillStyle=col;ctx.shadowColor=col;ctx.shadowBlur=s*2.2;ctx.beginPath();ctx.arc(x,y,s*.58,0,TAU);ctx.fill();ctx.shadowBlur=0;ctx.strokeStyle='rgba(238,224,190,.7)';ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(x,y-s*.55);ctx.lineTo(x,y-s*1.5);ctx.stroke()}ctx.restore()}
-function render(t){ctx.clearRect(0,0,W,H);starfield(t);let m=M(),h=topH(t),fade=smooth(2.55,3.65,t),build=h*fade,line=h*smooth(2.15,2.95,t);ground(t,m);particles(t,m,build);spiral(line,m);flightTrail(t);let p=starPos(t,m),s=Math.max(8,W/640*12);drawStar(p.x,p.y,t,s);decor(t,m);if(t>9.2&&!greeting.classList.contains('is-visible'))greeting.classList.add('is-visible')}
-function loop(now){render(Math.min((now-start)/1000,20));requestAnimationFrame(loop)}
-addEventListener('resize',resize,{passive:true});resize();requestAnimationFrame(loop);
-})();
+
+// -----------------------------------------------------------------------------
+// RENDERER, SCENE & CINEMATIC 16:9 CAMERA (Calibrated to Original 4K Framing)
+// -----------------------------------------------------------------------------
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: true,
+  alpha: false,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: captureMode,
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.04;
+
+const scene = new THREE.Scene();
+
+const DEFAULT_CAM_AZIMUTH = 0.0;
+const DEFAULT_CAM_ELEVATION = 4.75;
+const DEFAULT_CAM_RADIUS = 22.2;
+const DEFAULT_TARGET = new THREE.Vector3(0.0, 4.65, 0.0);
+
+const camera = new THREE.PerspectiveCamera(
+  38.5,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  160
+);
+camera.position.set(0, DEFAULT_CAM_ELEVATION, DEFAULT_CAM_RADIUS);
+camera.lookAt(DEFAULT_TARGET);
+
+// -----------------------------------------------------------------------------
+// BUILD THEME, ENVIRONMENT & 5-LAYER HIGH-DETAIL 3D SPRUCE TREE
+// -----------------------------------------------------------------------------
+let currentTheme = getTheme(initialThemeId);
+
+const envScene = createEnvironmentScene(currentTheme);
+scene.add(envScene.group);
+
+// Align sky aurora plane & starfield cleanly to our exact 38.5-deg 16:9 upper sky frustum
+const skyPlane = envScene.group.getObjectByName('PolarSkyAurora');
+if (skyPlane) {
+  skyPlane.scale.set(1.0, 0.57, 1.0);
+  skyPlane.position.y = 11.4;
+}
+const starFieldObj = envScene.group.getObjectByName('NightStarfield');
+if (starFieldObj) {
+  starFieldObj.scale.set(1.0, 0.76, 1.0);
+}
+
+// Generate deterministic procedural 3D spruce tree topology & datasets
+const treeData = generateSpruceTree();
+
+// Tree root rotates slowly on Y-axis after apex crown completion
+const treeRoot = new THREE.Group();
+treeRoot.name = 'SpruceTreeRoot';
+scene.add(treeRoot);
+
+const branchLayers = createBranchLayers(treeData, currentTheme);       // Layers 1 & 4
+const needleLayer = createNeedleLayer(treeData, currentTheme);         // Layer 2
+const stardustLayer = createStardustLayer(treeData, currentTheme);     // Layer 3
+const spiralGarland = createSpiralGarland(treeData.config, currentTheme); // Layer 5 + Opening Comet
+const baseRings = createBaseRippleRings(currentTheme);                 // Lake Surface Ripple Rings
+const ornaments = createTreeOrnaments(treeData, currentTheme);         // Star + Bells + Snowflakes + Baubles
+
+treeRoot.add(
+  branchLayers.branchMesh,
+  needleLayer.mesh,
+  stardustLayer.points,
+  branchLayers.highlightGroup,
+  spiralGarland.group,
+  ornaments.ornamentsGroup
+);
+
+// World-space elements (lake ripple rings, opening comet trail, comet embers, hero/topper star)
+scene.add(
+  baseRings.points,
+  spiralGarland.cometGroup,
+  ornaments.emberPoints,
+  ornaments.starGroup
+);
+
+// -----------------------------------------------------------------------------
+// DOM ELEMENTS & THEME APPLICATION
+// -----------------------------------------------------------------------------
+const btnPlay = document.getElementById('btn-play');
+const btnReplay = document.getElementById('btn-replay');
+const timeSlider = document.getElementById('time-slider');
+const timeLabel = document.getElementById('time-label');
+const btnAudio = document.getElementById('btn-audio');
+const swatchButtons = Array.from(document.querySelectorAll('.swatch'));
+const greetingLayer = document.getElementById('greeting-layer');
+const codeTrack = document.getElementById('code-track');
+
+const audioChimes = new WinterChimesAudio();
+
+function applyTheme(themeId) {
+  currentTheme = getTheme(themeId);
+  scene.background = new THREE.Color(currentTheme.skyTop);
+
+  envScene.setTheme(currentTheme);
+  branchLayers.setTheme(currentTheme);
+  needleLayer.setTheme(currentTheme);
+  stardustLayer.setTheme(currentTheme);
+  spiralGarland.setTheme(currentTheme);
+  baseRings.setTheme(currentTheme);
+  ornaments.setTheme(currentTheme);
+
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty('--dock-accent', currentTheme.cssAccent);
+  rootStyle.setProperty('--greeting-color', currentTheme.greetingColor);
+  rootStyle.setProperty('--greeting-glow', currentTheme.greetingGlow);
+  rootStyle.setProperty('--code-color', currentTheme.codeColor);
+
+  swatchButtons.forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.theme === currentTheme.id);
+  });
+}
+
+applyTheme(initialThemeId);
+
+// -----------------------------------------------------------------------------
+// SUBTLE INTERACTIVE 3D CAMERA INSPECT (Drag to Orbit, Scroll to Zoom, DblClick Reset)
+// -----------------------------------------------------------------------------
+const camControl = {
+  isDragging: false,
+  lastX: 0,
+  lastY: 0,
+  targetAzimuth: DEFAULT_CAM_AZIMUTH,
+  currentAzimuth: DEFAULT_CAM_AZIMUTH,
+  targetElev: DEFAULT_CAM_ELEVATION,
+  currentElev: DEFAULT_CAM_ELEVATION,
+  targetRadius: DEFAULT_CAM_RADIUS,
+  currentRadius: DEFAULT_CAM_RADIUS,
+  pointerX: 0,
+  pointerY: 0,
+};
+
+canvas.addEventListener('pointerdown', (e) => {
+  camControl.isDragging = true;
+  camControl.lastX = e.clientX;
+  camControl.lastY = e.clientY;
+  canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener('pointermove', (e) => {
+  camControl.pointerX = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2.0;
+  camControl.pointerY = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2.0;
+
+  if (!camControl.isDragging) return;
+  const dx = e.clientX - camControl.lastX;
+  const dy = e.clientY - camControl.lastY;
+  camControl.lastX = e.clientX;
+  camControl.lastY = e.clientY;
+
+  camControl.targetAzimuth -= dx * 0.0048;
+  camControl.targetElev = THREE.MathUtils.clamp(camControl.targetElev + dy * 0.025, 1.4, 12.5);
+});
+
+function stopDrag(e) {
+  if (!camControl.isDragging) return;
+  camControl.isDragging = false;
+  if (canvas.hasPointerCapture(e.pointerId)) {
+    canvas.releasePointerCapture(e.pointerId);
+  }
+}
+canvas.addEventListener('pointerup', stopDrag);
+canvas.addEventListener('pointercancel', stopDrag);
+
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    e.preventDefault();
+    camControl.targetRadius = THREE.MathUtils.clamp(
+      camControl.targetRadius + e.deltaY * 0.012,
+      7.0,
+      30.0
+    );
+  },
+  { passive: false }
+);
+
+canvas.addEventListener('dblclick', () => {
+  camControl.targetAzimuth = DEFAULT_CAM_AZIMUTH;
+  camControl.targetElev = DEFAULT_CAM_ELEVATION;
+  camControl.targetRadius = DEFAULT_CAM_RADIUS;
+});
+
+// -----------------------------------------------------------------------------
+// TIMELINE & UI CONTROLS
+// -----------------------------------------------------------------------------
+let isPlaying = !hasForcedTime;
+let sceneTime = hasForcedTime ? THREE.MathUtils.clamp(parseFloat(forcedTimeParam), 0, TOTAL_DURATION) : 0.0;
+let ambientClock = sceneTime;
+let isScrubbing = false;
+
+function syncTimelineUI() {
+  timeSlider.value = sceneTime.toFixed(2);
+  timeLabel.textContent = `${sceneTime.toFixed(1)}s`;
+  btnPlay.textContent = isPlaying ? 'Pause' : 'Play';
+  btnPlay.classList.toggle('active', !isPlaying);
+}
+
+btnPlay.addEventListener('click', () => {
+  isPlaying = !isPlaying;
+  syncTimelineUI();
+});
+
+btnReplay.addEventListener('click', () => {
+  sceneTime = 0.0;
+  isPlaying = true;
+  syncTimelineUI();
+});
+
+timeSlider.addEventListener('pointerdown', () => {
+  isScrubbing = true;
+});
+timeSlider.addEventListener('pointerup', () => {
+  isScrubbing = false;
+});
+timeSlider.addEventListener('input', () => {
+  sceneTime = parseFloat(timeSlider.value);
+  ambientClock = sceneTime;
+  timeLabel.textContent = `${sceneTime.toFixed(1)}s`;
+});
+
+swatchButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    applyTheme(btn.dataset.theme);
+  });
+});
+
+btnAudio.addEventListener('click', () => {
+  const on = audioChimes.toggle();
+  btnAudio.textContent = on ? 'Chimes: On' : 'Chimes: Off';
+  btnAudio.classList.toggle('active', on);
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    isPlaying = !isPlaying;
+    syncTimelineUI();
+  } else if (e.key === 'r' || e.key === 'R') {
+    sceneTime = 0.0;
+    isPlaying = true;
+    syncTimelineUI();
+  } else if (e.key === '1') {
+    applyTheme('silver');
+  } else if (e.key === '2') {
+    applyTheme('rosegold');
+  } else if (e.key === '3') {
+    applyTheme('emerald');
+  } else if (e.key === '4') {
+    applyTheme('sakura');
+  }
+});
+
+// Briefly reveal dock on touch devices when tapping canvas
+let uiHideTimer = null;
+window.addEventListener('touchstart', () => {
+  document.body.classList.add('ui-visible');
+  clearTimeout(uiHideTimer);
+  uiHideTimer = setTimeout(() => document.body.classList.remove('ui-visible'), 3600);
+});
+
+window.addEventListener('resize', () => {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+});
+
+// -----------------------------------------------------------------------------
+// RENDER LOOP
+// -----------------------------------------------------------------------------
+const animState = evaluateTimeline(sceneTime, treeData.config, treeData.apexPosition);
+let lastFrameMs = performance.now();
+
+function updateCamera(dt) {
+  const damp = 1.0 - Math.exp(-dt * 6.5);
+  camControl.currentAzimuth += (camControl.targetAzimuth - camControl.currentAzimuth) * damp;
+  camControl.currentElev += (camControl.targetElev - camControl.currentElev) * damp;
+  camControl.currentRadius += (camControl.targetRadius - camControl.currentRadius) * damp;
+
+  // Whisper-subtle pointer parallax only when not in deterministic capture mode
+  const parallaxAz = captureMode ? 0 : camControl.pointerX * 0.022;  const parallaxEl = captureMode ? 0 : -camControl.pointerY * 0.14;
+
+  const az = camControl.currentAzimuth + parallaxAz;
+  const rad = camControl.currentRadius;
+  const elev = camControl.currentElev + parallaxEl;
+
+  camera.position.set(
+    Math.sin(az) * rad,
+    elev,
+    Math.cos(az) * rad
+  );
+  camera.lookAt(DEFAULT_TARGET);
+}
+
+function renderFrame(nowMs) {
+  requestAnimationFrame(renderFrame);
+
+  const dt = Math.min(0.05, (nowMs - lastFrameMs) * 0.001);
+  lastFrameMs = nowMs;
+
+  if (isPlaying && !isScrubbing) {
+    sceneTime += dt;
+    if (sceneTime >= TOTAL_DURATION) {
+      sceneTime -= TOTAL_DURATION;
+    }
+    ambientClock += dt;
+    timeSlider.value = sceneTime.toFixed(2);
+    timeLabel.textContent = `${sceneTime.toFixed(1)}s`;
+  } else if (!hasForcedTime && !captureMode) {
+    // Keep subtle aurora shimmer & snow alive while paused interactively
+    ambientClock += dt * 0.35;
+  }
+
+  evaluateTimeline(sceneTime, treeData.config, treeData.apexPosition, animState);
+  updateCamera(dt);
+
+  // Rotate full 3D spruce smoothly on Y-axis after crown arrival
+  treeRoot.rotation.y = animState.treeRotationY;
+
+  const dpr = renderer.getPixelRatio();
+  const visualTime = captureMode ? sceneTime : ambientClock;
+
+  envScene.update(visualTime, animState.treeGrowth, dpr);
+  branchLayers.update(visualTime, animState.treeGrowth, dpr);
+  needleLayer.update(visualTime, animState.treeGrowth);
+  stardustLayer.update(visualTime, animState.treeGrowth, dpr);
+  spiralGarland.update(visualTime, animState.spiralProgress, animState.cometState, dpr);
+  baseRings.update(visualTime, animState.innerRingProgress, animState.outerRingProgress, dpr);
+  ornaments.update(visualTime, animState, camera, dpr);
+
+  // Update "Merry Christmas" greeting reveal
+  const gAlpha = animState.greetingAlpha;
+  greetingLayer.style.opacity = gAlpha.toFixed(4);
+  const gOffset = (1.0 - gAlpha) * 12.0;
+  greetingLayer.style.transform = `translate3d(0, ${gOffset.toFixed(2)}px, 0)`;
+
+  // Synchronize left poetic code subtle upward drift with timeline
+  const scrollPx = -animState.codeScrollProgress * 92.0;
+  codeTrack.style.transform = `translate3d(0, ${scrollPx.toFixed(2)}px, 0)`;
+
+  renderer.render(scene, camera);
+}
+
+// Cleanup GPU resources cleanly on unload
+window.addEventListener('beforeunload', () => {
+  audioChimes.dispose();
+  envScene.dispose();
+  branchLayers.dispose();
+  needleLayer.dispose();
+  stardustLayer.dispose();
+  spiralGarland.dispose();
+  baseRings.dispose();
+  ornaments.dispose();
+  renderer.dispose();
+});
+
+syncTimelineUI();
+requestAnimationFrame(renderFrame);

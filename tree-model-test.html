@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project Noël — Standalone 3D Spruce Tree Model Inspection</title>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #060a14;
+      color: #e6f0fb;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      user-select: none;
+    }
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+    }
+    .panel {
+      position: fixed;
+      z-index: 10;
+      background: rgba(10, 16, 28, 0.78);
+      border: 1px solid rgba(165, 210, 255, 0.22);
+      border-radius: 12px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 12px 14px;
+      font-size: 12px;
+      line-height: 1.45;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+    #controls-panel {
+      top: 14px;
+      left: 14px;
+      width: 286px;
+      max-height: calc(100vh - 28px);
+      overflow-y: auto;
+    }
+    #stats-panel {
+      top: 14px;
+      right: 14px;
+      width: 248px;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+    }
+    h1 {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #f0f8ff;
+      letter-spacing: 0.02em;
+      margin-bottom: 3px;
+    }
+    .sub {
+      font-size: 11px;
+      color: #93b2d1;
+      margin-bottom: 10px;
+    }
+    .section-title {
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #82bce8;
+      margin: 10px 0 6px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(165, 210, 255, 0.14);
+    }
+    .btn-grid {
+      display: grid;      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid rgba(165, 210, 255, 0.24);
+      background: rgba(255, 255, 255, 0.05);
+      color: #dcebf8;
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: background 0.18s, border-color 0.18s, transform 0.12s;
+      text-align: center;
+    }
+    .btn:hover {
+      background: rgba(130, 195, 255, 0.18);
+      border-color: rgba(165, 215, 255, 0.55);
+    }
+    .btn.active {
+      background: rgba(115, 188, 255, 0.28);
+      border-color: #9fd8ff;
+      color: #ffffff;
+    }
+    .btn-wide {
+      grid-column: span 2;
+    }
+    .btn-accent {
+      background: rgba(74, 158, 232, 0.26);
+      border-color: rgba(145, 212, 255, 0.5);
+      color: #f4fbff;
+      font-weight: 500;
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 3px 0;
+      cursor: pointer;
+    }
+    .check-row label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      color: #d6e7f7;
+    }
+    .check-row input[type="checkbox"] {
+      accent-color: #82c8ff;
+      cursor: pointer;
+    }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .slider-row input[type="range"] {
+      flex: 1;
+      accent-color: #82c8ff;
+      cursor: pointer;
+    }
+    .stat-line {
+      display: flex;
+      justify-content: space-between;
+      padding: 2px 0;
+      color: #bfd7ee;
+    }
+    .stat-line span:last-child {
+      color: #f2f9ff;
+      font-weight: 500;
+    }
+    .legend {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      margin-top: 6px;
+      font-size: 10.5px;
+      color: #b7d0e8;
+    }
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+    #hint-bar {
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(10, 16, 28, 0.72);
+      border: 1px solid rgba(165, 210, 255, 0.2);
+      font-size: 11px;
+      color: #a8c7e4;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="viewport"></canvas>
+
+  <aside id="controls-panel" class="panel">
+    <h1>3D Spruce Tree Model Test</h1>
+    <div class="sub">Standalone Geometry Inspection (No Background / FX)</div>
+
+    <div class="section-title">Inspection Views</div>
+    <div class="btn-grid" id="view-buttons">
+      <button class="btn active" data-view="front">Front (0°)</button>
+      <button class="btn" data-view="angle45">45° View</button>
+      <button class="btn" data-view="side">Side (90°)</button>
+      <button class="btn" data-view="top">Top-Down</button>
+      <button class="btn" data-view="crown">Crown Close-Up</button>
+      <button class="btn" data-view="macro">Needle Macro</button>
+      <button class="btn btn-wide" data-view="skeleton">Branch Skeleton (Primary &amp; Secondary)</button>
+    </div>
+
+    <div class="section-title">5 Rendering Layers</div>
+    <div class="check-row">
+      <label><input type="checkbox" id="chk-branches" checked /> Layer 1: Branch Geometry</label>
+    </div>
+    <div class="check-row">
+      <label><input type="checkbox" id="chk-needles" checked /> Layer 2: 3D Needle Clusters</label>
+    </div>
+    <div class="check-row">
+      <label><input type="checkbox" id="chk-stardust" checked /> Layer 3: Branch Stardust</label>
+    </div>
+    <div class="check-row">
+      <label><input type="checkbox" id="chk-highlights" checked /> Layer 4: Tip Highlights</label>
+    </div>
+    <div class="check-row">
+      <label><input type="checkbox" id="chk-garland" checked /> Layer 5: Spiral Garland</label>
+    </div>
+    <div class="check-row">
+      <label><input type="checkbox" id="chk-debug" /> Color-Code Branch Hierarchy</label>
+    </div>
+    <div class="legend" id="debug-legend" style="display:none;">
+      <div><span class="dot" style="background:#c2c9db"></span>Trunk (L0)</div>
+      <div><span class="dot" style="background:#4dadef"></span>Primary (L1)</div>
+      <div><span class="dot" style="background:#47ebd1"></span>Secondary (L2)</div>
+      <div><span class="dot" style="background:#ffdb94"></span>Twigs (L3)</div>
+    </div>
+
+    <div class="section-title">Tree Growth &amp; Studio</div>
+    <div class="slider-row">
+      <span style="min-width:46px;color:#9fc0de;">Growth</span>
+      <input type="range" id="growth-slider" min="0" max="1" step="0.005" value="1" />
+      <span id="growth-val" style="min-width:34px;text-align:right;">100%</span>
+    </div>
+    <div class="check-row" style="margin-top:6px;">
+      <label><input type="checkbox" id="chk-turntable" /> Slow Turntable Rotation</label>
+    </div>
+    <div class="check-row">
+      <label><input type="checkbox" id="chk-grid" checked /> Studio Reference Floor Grid</label>
+    </div>
+
+    <div class="section-title">Color Theme</div>
+    <div class="btn-grid" id="theme-buttons">
+      <button class="btn active" data-theme="silver">Ice-Silver</button>
+      <button class="btn" data-theme="rosegold">Rose-Gold</button>
+      <button class="btn" data-theme="emerald">Emerald</button>
+      <button class="btn" data-theme="sakura">Sakura</button>
+    </div>
+
+    <div class="section-title">Verification Capture</div>
+    <div class="btn-grid">
+      <button class="btn btn-wide btn-accent" id="btn-capture-current">Capture Current View PNG</button>
+      <button class="btn btn-wide btn-accent" id="btn-capture-sheet">Capture 6-View Verification Sheet</button>
+    </div>
+  </aside>
+
+  <aside id="stats-panel" class="panel">
+    <div class="section-title" style="margin-top:0;padding-top:0;border-top:none;">Model Telemetry</div>
+    <div class="stat-line"><span>Active View</span><span id="st-view">Front (0°)</span></div>
+    <div class="stat-line"><span>FPS</span><span id="st-fps">--</span></div>
+    <div class="stat-line"><span>Central Trunk</span><span id="st-trunk">-</span></div>
+    <div class="stat-line"><span>Primary Boughs</span><span id="st-primary">-</span></div>
+    <div class="stat-line"><span>Secondary Branches</span><span id="st-secondary">-</span></div>
+    <div class="stat-line"><span>Tertiary Twigs</span><span id="st-twigs">-</span></div>
+    <div class="stat-line"><span>Needle Instances</span><span id="st-needle-inst">-</span></div>
+    <div class="stat-line"><span>Physical 3D Needles</span><span id="st-needle-phys">-</span></div>
+    <div class="stat-line"><span>Stardust Particles</span><span id="st-stardust">-</span></div>
+    <div class="stat-line"><span>Branch Triangles</span><span id="st-btris">-</span></div>
+    <div class="stat-line"><span>Needle Triangles</span><span id="st-ntris">-</span></div>
+  </aside>
+
+  <div id="hint-bar">Left Drag: Rotate · Right Drag: Pan · Scroll: Zoom · Verify Far / Mid / Macro 3D Branch &amp; Needle Detail</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { DEFAULT_THEME, getTheme } from './js/tree/ThemeConfig.js';
+    import { generateSpruceTree } from './js/tree/TreeGenerator.js';
+    import { createBranchLayers } from './js/tree/BranchGeometry.js';
+    import { createNeedleLayer } from './js/tree/NeedleInstancing.js';
+    import { createStardustLayer } from './js/tree/TreeParticles.js';
+    import { createSpiralGarland } from './js/tree/SpiralGarland.js';
+
+    const canvas = document.getElementById('viewport');
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: true, // Enables crisp 1-click PNG inspection captures
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x060a14);
+
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.05, 160);
+    camera.position.set(0, 5.2, 16.5);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 0.35;
+    controls.maxDistance = 42;
+    controls.target.set(0, 4.9, 0);
+    controls.update();
+
+    // Subtle studio floor measurement grid (purely for spatial depth reference)
+    const grid = new THREE.GridHelper(16, 16, 0x2a4568, 0x132036);
+    grid.position.y = 0.0;
+    scene.add(grid);
+
+    // Build deterministic 3D spruce tree
+    let currentTheme = getTheme(DEFAULT_THEME);
+    const treeData = generateSpruceTree();
+
+    const treeRoot = new THREE.Group();
+    treeRoot.name = 'SpruceTreeRoot';
+    scene.add(treeRoot);
+
+    const branchLayers = createBranchLayers(treeData, currentTheme);
+    const needleLayer = createNeedleLayer(treeData, currentTheme);
+    const stardustLayer = createStardustLayer(treeData, currentTheme);
+    const spiralGarland = createSpiralGarland(treeData.config, currentTheme);
+
+    treeRoot.add(
+      branchLayers.branchMesh,
+      needleLayer.mesh,
+      stardustLayer.points,
+      branchLayers.highlightGroup,
+      spiralGarland.group
+    );
+
+    // Populate live model telemetry HUD
+    const s = treeData.stats;
+    document.getElementById('st-trunk').textContent = s.trunkCount.toLocaleString();
+    document.getElementById('st-primary').textContent = s.primaryCount.toLocaleString();
+    document.getElementById('st-secondary').textContent = s.secondaryCount.toLocaleString();
+    document.getElementById('st-twigs').textContent = s.twigCount.toLocaleString();
+    document.getElementById('st-needle-inst').textContent = s.needleInstanceCount.toLocaleString();
+    document.getElementById('st-needle-phys').textContent = s.physicalNeedleCount.toLocaleString();
+    document.getElementById('st-stardust').textContent = s.stardustCount.toLocaleString();
+    document.getElementById('st-btris').textContent = Math.round(branchLayers.triangleCount).toLocaleString();
+    document.getElementById('st-ntris').textContent = Math.round(needleLayer.triangleCount).toLocaleString();
+
+    // Exact 7 camera inspection presets
+    const targets = treeData.inspectTargets;
+    const CAMERA_PRESETS = {
+      front: {
+        label: 'Front (0°)',
+        pos: new THREE.Vector3(0, 5.1, 16.4),
+        target: new THREE.Vector3(0, 4.9, 0),
+        skeletonMode: false,
+      },
+      angle45: {
+        label: '45° View',
+        pos: new THREE.Vector3(11.6, 5.5, 11.6),
+        target: new THREE.Vector3(0, 4.9, 0),
+        skeletonMode: false,
+      },
+      side: {
+        label: 'Side (90°)',
+        pos: new THREE.Vector3(16.4, 5.1, 0),
+        target: new THREE.Vector3(0, 4.9, 0),
+        skeletonMode: false,
+      },
+      top: {
+        label: 'Top-Down',
+        pos: new THREE.Vector3(0.1, 18.8, 3.2),
+        target: new THREE.Vector3(0, 4.5, 0),
+        skeletonMode: false,
+      },
+      crown: {
+        label: 'Crown Close-Up',
+        pos: new THREE.Vector3(2.8, 7.2, 6.2),
+        target: targets.crownCenter.clone(),
+        skeletonMode: false,
+      },
+      macro: {
+        label: 'Needle Macro',
+        pos: targets.needleMacroCam.clone(),
+        target: targets.needleMacroTarget.clone(),
+        skeletonMode: false,
+      },
+      skeleton: {
+        label: 'Branch Skeleton',
+        pos: targets.boughDetailCam.clone(),
+        target: targets.boughDetailTarget.clone(),
+        skeletonMode: true,
+      },
+    };
+
+    // UI references
+    const chkBranches = document.getElementById('chk-branches');
+    const chkNeedles = document.getElementById('chk-needles');
+    const chkStardust = document.getElementById('chk-stardust');
+    const chkHighlights = document.getElementById('chk-highlights');
+    const chkGarland = document.getElementById('chk-garland');
+    const chkDebug = document.getElementById('chk-debug');
+    const debugLegend = document.getElementById('debug-legend');
+    const chkTurntable = document.getElementById('chk-turntable');
+    const chkGrid = document.getElementById('chk-grid');
+    const growthSlider = document.getElementById('growth-slider');
+    const growthVal = document.getElementById('growth-val');
+    const stView = document.getElementById('st-view');
+
+    let growthProgress = 1.0;
+    let camTransition = null;
+
+    function syncLayerVisibility() {
+      branchLayers.branchMesh.visible = chkBranches.checked;
+      needleLayer.mesh.visible = chkNeedles.checked;
+      stardustLayer.points.visible = chkStardust.checked;
+      branchLayers.highlightGroup.visible = chkHighlights.checked;
+      spiralGarland.group.visible = chkGarland.checked;
+      branchLayers.setDebugMode(chkDebug.checked);
+      debugLegend.style.display = chkDebug.checked ? 'grid' : 'none';
+      grid.visible = chkGrid.checked;
+    }
+
+    [chkBranches, chkNeedles, chkStardust, chkHighlights, chkGarland, chkDebug, chkGrid].forEach((el) => {
+      el.addEventListener('change', syncLayerVisibility);
+    });
+
+    growthSlider.addEventListener('input', () => {
+      growthProgress = parseFloat(growthSlider.value);
+      growthVal.textContent = `${Math.round(growthProgress * 100)}%`;
+    });
+
+    function applyViewPreset(key, immediate = false) {
+      const preset = CAMERA_PRESETS[key];
+      if (!preset) return;
+
+      stView.textContent = preset.label;
+      document.querySelectorAll('#view-buttons .btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.view === key);
+      });
+
+      if (preset.skeletonMode) {
+        chkBranches.checked = true;
+        chkNeedles.checked = false;
+        chkStardust.checked = false;
+        chkHighlights.checked = false;
+        chkGarland.checked = false;
+        chkDebug.checked = true;
+      } else {
+        chkBranches.checked = true;
+        chkNeedles.checked = true;
+        chkStardust.checked = key !== 'macro'; // Pure clean needle/twig silhouette on macro
+        chkHighlights.checked = true;
+        chkGarland.checked = key !== 'macro';
+        chkDebug.checked = false;
+      }
+      syncLayerVisibility();
+
+      if (immediate) {
+        camTransition = null;
+        camera.position.copy(preset.pos);
+        controls.target.copy(preset.target);
+        controls.update();
+      } else {
+        camTransition = {
+          startPos: camera.position.clone(),
+          endPos: preset.pos.clone(),
+          startTarget: controls.target.clone(),
+          endTarget: preset.target.clone(),
+          t: 0,
+          duration: 0.65,
+        };
+      }
+    }
+
+    document.querySelectorAll('#view-buttons .btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        treeRoot.rotation.y = 0;
+        chkTurntable.checked = false;
+        applyViewPreset(btn.dataset.view, false);
+      });
+    });
+
+    // Cancel camera glide when user grabs OrbitControls manually
+    controls.addEventListener('start', () => {
+      camTransition = null;
+    });
+
+    document.querySelectorAll('#theme-buttons .btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const themeId = btn.dataset.theme;
+        currentTheme = getTheme(themeId);
+        branchLayers.setTheme(currentTheme);
+        needleLayer.setTheme(currentTheme);
+        stardustLayer.setTheme(currentTheme);
+        spiralGarland.setTheme(currentTheme);
+        document.querySelectorAll('#theme-buttons .btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.theme === themeId);
+        });
+      });
+    });
+
+    // Single view PNG download
+    function downloadDataUrl(dataUrl, filename) {
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    document.getElementById('btn-capture-current').addEventListener('click', () => {
+      renderer.render(scene, camera);
+      const name = stView.textContent.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+      downloadDataUrl(renderer.domElement.toDataURL('image/png'), `spruce-${name}.png`);
+    });
+
+    // Automated 6-view verification contact sheet capture
+    document.getElementById('btn-capture-sheet').addEventListener('click', () => {
+      const savedPos = camera.position.clone();
+      const savedTarget = controls.target.clone();
+      const savedRotY = treeRoot.rotation.y;
+      const savedGrid = chkGrid.checked;
+      const savedChecks = {
+        b: chkBranches.checked,
+        n: chkNeedles.checked,
+        s: chkStardust.checked,
+        h: chkHighlights.checked,
+        g: chkGarland.checked,
+        d: chkDebug.checked,
+      };
+
+      const sheetKeys = ['front', 'angle45', 'side', 'crown', 'macro', 'skeleton'];
+      const cellW = 960;
+      const cellH = 640;
+      const cols = 3;
+      const rows = 2;
+
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = cellW * cols;
+      outCanvas.height = cellH * rows;
+      const ctx = outCanvas.getContext('2d');
+      ctx.fillStyle = '#060a14';
+      ctx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+
+      const oldW = window.innerWidth;
+      const oldH = window.innerHeight;
+      const oldDpr = renderer.getPixelRatio();
+      renderer.setPixelRatio(1);
+      renderer.setSize(cellW, cellH, false);
+      camera.aspect = cellW / cellH;
+      camera.updateProjectionMatrix();
+
+      treeRoot.rotation.y = 0;
+      chkGrid.checked = false;
+
+      sheetKeys.forEach((key, idx) => {
+        applyViewPreset(key, true);
+        chkGrid.checked = false;
+        syncLayerVisibility();
+        branchLayers.update(elapsed, growthProgress, 1);
+        needleLayer.update(elapsed, growthProgress);
+        stardustLayer.update(elapsed, growthProgress, 1);
+        spiralGarland.update(elapsed, growthProgress, null, 1);
+        renderer.render(scene, camera);
+
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const dx = col * cellW;
+        const dy = row * cellH;
+        ctx.drawImage(renderer.domElement, dx, dy, cellW, cellH);
+
+        // Label badge
+        ctx.fillStyle = 'rgba(6, 10, 20, 0.78)';
+        ctx.fillRect(dx + 14, dy + 14, 240, 32);
+        ctx.strokeStyle = 'rgba(155, 208, 255, 0.4)';
+        ctx.strokeRect(dx + 14, dy + 14, 240, 32);
+        ctx.fillStyle = '#eef7ff';
+        ctx.font = '600 15px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+        ctx.fillText(CAMERA_PRESETS[key].label, dx + 26, dy + 35);
+      });
+
+      downloadDataUrl(outCanvas.toDataURL('image/png'), 'spruce-6view-verification.png');
+
+      // Restore viewport state
+      renderer.setPixelRatio(oldDpr);
+      renderer.setSize(oldW, oldH, false);
+      camera.aspect = oldW / oldH;
+      camera.updateProjectionMatrix();
+      treeRoot.rotation.y = savedRotY;
+      camera.position.copy(savedPos);
+      controls.target.copy(savedTarget);
+      chkBranches.checked = savedChecks.b;
+      chkNeedles.checked = savedChecks.n;
+      chkStardust.checked = savedChecks.s;
+      chkHighlights.checked = savedChecks.h;
+      chkGarland.checked = savedChecks.g;
+      chkGrid.checked = savedGrid;
+      chkDebug.checked = savedChecks.d;
+      syncLayerVisibility();
+      controls.update();
+    });
+
+    window.addEventListener('resize', () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+    });
+
+    // Main loop
+    let lastTime = performance.now();
+    let elapsed = 0;
+    let fpsFrames = 0;
+    let fpsAccum = 0;
+    const stFps = document.getElementById('st-fps');
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) * 0.001);
+      lastTime = now;
+      elapsed += dt;
+
+      fpsFrames++;
+      fpsAccum += dt;
+      if (fpsAccum >= 0.4) {
+        stFps.textContent = `${Math.round(fpsFrames / fpsAccum)}`;
+        fpsFrames = 0;
+        fpsAccum = 0;
+      }
+
+      if (camTransition) {
+        camTransition.t = Math.min(1, camTransition.t + dt / camTransition.duration);
+        const k = 1 - Math.pow(1 - camTransition.t, 3);
+        camera.position.lerpVectors(camTransition.startPos, camTransition.endPos, k);
+        controls.target.lerpVectors(camTransition.startTarget, camTransition.endTarget, k);
+        if (camTransition.t >= 1) camTransition = null;
+      }
+
+      if (chkTurntable.checked) {
+        treeRoot.rotation.y += dt * 0.22;
+      }
+
+      const dpr = renderer.getPixelRatio();
+      branchLayers.update(elapsed, growthProgress, dpr);
+      needleLayer.update(elapsed, growthProgress);
+      stardustLayer.update(elapsed, growthProgress, dpr);
+      spiralGarland.update(elapsed, growthProgress, null, dpr);
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    syncLayerVisibility();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

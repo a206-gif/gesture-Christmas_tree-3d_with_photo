@@ -1,67 +1,92 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#071328">
-  <title>Merry Christmas — A Winter Light Story</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=IBM+Plex+Mono:wght@300;400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Merry Christmas — Procedural 3D Spruce &amp; Polar Aurora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
 <body>
-  <div class="aurora-layer" aria-hidden="true">
-    <div class="aurora aurora-a"></div>
-    <div class="aurora aurora-b"></div>
-    <div class="aurora aurora-c"></div>
-    <div class="aurora aurora-reflect"></div>
-  </div>
-  <div class="mountain-back" aria-hidden="true"></div>
-  <div class="mountain-front" aria-hidden="true"></div>
-  <div class="horizon" aria-hidden="true"></div>
-  <div class="lake" aria-hidden="true"></div>
-  <canvas id="scene" aria-label="An animated silver stardust Christmas tree beneath the northern lights"></canvas>
-  <aside class="code-poem" aria-hidden="true">
-    <div class="code-lines">
-      <p><span>def</span> ember(speed, angle, age):</p>
-      <p class="indent">reach = 1 - exp(-1.6 * age)</p>
-      <p class="indent">x = speed * cos(angle) * reach</p>
-      <p class="indent">y = speed * sin(angle) * reach</p>
-      <p class="indent">return x, y + 0.14 * age ** 2</p>
-      <p class="gap"></p>
-      <p><span>def</span> bloom(distance, radius):</p>
-      <p class="indent">falloff = distance / radius</p>
-      <p class="indent">return exp(-falloff ** 2)</p>
-      <p class="gap"></p>
-      <p><span>def</span> starlight(angle, time):</p>
-      <p class="indent">pulse = 0.86 + 0.14 * cos(time)</p>
-      <p class="indent">rays = abs(cos(4 * angle))</p>
-      <p class="indent">return pulse * rays ** 12</p>
-      <p class="gap"></p>
-      <p><span>def</span> garland(height, time):</p>
-      <p class="indent">turn = 10 * pi * height</p>
-      <p class="indent">phase = turn + time * 0.25</p>
-      <p class="indent">radius = 1 - height</p>
-      <p class="indent">return radius * cos(phase), height</p>
-      <p class="gap"></p>
-      <p><span>def</span> snowflake(index, time, height):</p>
-      <p class="indent">drift = sin(index + time * 0.18)</p>
-      <p class="indent">fall = (index * time * 0.03) % 1</p>
-      <p class="indent">return drift, height - fall</p>
-      <p class="gap"></p>
-      <p><span>def</span> shimmer(seed, time):</p>
-      <p class="indent">wave = 0.5 + 0.5 * sin(seed + time)</p>
-      <p class="indent">return 0.2 + 0.8 * wave ** 6</p>
-      <p class="gap"></p>
-      <p><span>def</span> ripple(angle, time):</p>
-      <p class="indent">return 1 - 0.02 * sin(3 * angle - time)</p>
-      <p class="gap"></p>
-      <p>from winter import wonder</p>
-      <p>from light import forever</p>
+  <div id="stage-wrap">
+    <canvas id="scene"></canvas>
+
+    <!-- Subtle left-side scrolling poetic code column matching original 4K reference -->
+    <div id="code-overlay" aria-hidden="true">
+      <pre id="code-track"># gather a small light from the dark
+def ember(speed, angle, age):
+    reach = 1 - exp(-1.6 * age)
+    x = speed * cos(angle) * reach
+    y = speed * sin(angle) * reach
+    return x, y + 0.14 * age ** 2
+
+def bloom(distance, radius):
+    falloff = distance / radius
+    return exp(-falloff ** 2)
+
+def starlight(angle, time):
+    pulse = 0.86 + 0.14 * cos(time)
+    rays = abs(cos(4 * angle))
+    return pulse * rays ** 12
+
+def garland(height, time):
+    turn = 10 * pi * height
+    phase = turn + time * 0.25
+    radius = 1 - height
+    return radius * cos(phase), height
+
+def snowflake(index, time, height):
+    drift = sin(index + time * 0.18)
+    fall = (index + time * 0.03) % 1
+    return drift, height * fall
+
+def shimmer(seed, time):
+    wave = 0.5 + 0.5 * sin(seed + time)
+    return 0.2 + 0.8 * wave ** 6
+
+def ripple(angle, time):
+    return 1 + 0.02 * sin(3 * angle - time)
+
+# a quiet sky for the winter lights
+from math import cos, exp, pi, sin
+from winter import wonder
+from light import forever</pre>
     </div>
-  </aside>
-  <div class="greeting" id="greeting">Merry Christmas</div>
-  <script src="js/main.js" defer></script>
+
+    <!-- Luminous script greeting revealed smoothly during t = 8.25s - 9.85s -->
+    <div id="greeting-layer" aria-hidden="true">
+      <h1 id="greeting-text">Merry Christmas</h1>
+    </div>
+  </div>
+
+  <!-- Preserved hover-revealed glassmorphic control dock (Default theme: Original Ice-Silver) -->
+  <div id="ui-dock" aria-label="Animation Controls">
+    <button id="btn-play" class="dock-btn" type="button" title="Play / Pause (Space)">Pause</button>
+    <button id="btn-replay" class="dock-btn" type="button" title="Replay from 0s (R)">Replay</button>
+    <input id="time-slider" type="range" min="0" max="20" step="0.05" value="0" aria-label="Timeline" />
+    <span id="time-label">0.0s</span>
+    <span class="dock-sep"></span>
+    <div class="swatch-group" role="group" aria-label="Color Themes">
+      <button class="swatch active" data-theme="silver" type="button" title="原版冰银 · Original Ice-Silver" style="background: linear-gradient(135deg, #e8f5ff, #38d6a8, #b048d6);"></button>
+      <button class="swatch" data-theme="rosegold" type="button" title="鎏金绯雪 · Rose-Gold &amp; Amber" style="background: linear-gradient(135deg, #ffe2b3, #e87ea1, #6b38a8);"></button>
+      <button class="swatch" data-theme="emerald" type="button" title="翡翠流金 · Emerald &amp; Champagne" style="background: linear-gradient(135deg, #d7ffe4, #2ed4a3, #f3c669);"></button>
+      <button class="swatch" data-theme="sakura" type="button" title="樱雪幻紫 · Sakura &amp; Amethyst" style="background: linear-gradient(135deg, #ffd6ec, #f27bb8, #7b64f2);"></button>
+    </div>
+    <span class="dock-sep"></span>
+    <button id="btn-audio" class="dock-btn" type="button" title="Toggle Winter Chimes">Chimes: Off</button>
+    <a href="tree-model-test.html" class="dock-btn dock-link" title="Open Standalone 3D Tree Model Inspector">3D Model</a>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>
