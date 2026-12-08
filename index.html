@@ -89,6 +89,33 @@ from light import forever</pre>
     <a href="tree-model-test.html" class="dock-btn dock-link" title="Open Standalone 3D Tree Model Inspector">3D Model</a>
   </div>
 
+
+  <div id="runtime-error" role="alert" hidden style="position:fixed;z-index:9999;top:12px;left:12px;right:12px;max-height:42vh;overflow:auto;padding:14px 16px;border:1px solid rgba(255,150,170,.5);border-radius:10px;background:rgba(38,8,18,.94);color:#ffe9ee;font:12px/1.55 ui-monospace,Consolas,monospace;white-space:pre-wrap;box-shadow:0 8px 36px rgba(0,0,0,.45)">
+  </div>
+  <script>
+    (() => {
+      const panel = document.getElementById('runtime-error');
+      const show = (title, detail) => {
+        if (!panel) return;
+        panel.hidden = false;
+        panel.textContent = title + '\\n' + String(detail || 'No additional details') +
+          '\\n\\n请复制这段错误信息反馈，以便定位运行问题。';
+      };
+      window.addEventListener('error', (event) => {
+        const detail = event.error?.stack || event.message || event.type;
+        show('PROJECT NOËL 启动错误', detail);
+      });
+      window.addEventListener('unhandledrejection', (event) => {
+        const reason = event.reason?.stack || event.reason?.message || event.reason;
+        show('PROJECT NOËL 异步错误', reason);
+      });
+      window.addEventListener('webglcontextlost', (event) => {
+        event.preventDefault();
+        show('WebGL 图形上下文丢失', '浏览器或显卡重置了 WebGL。请关闭其他 3D 页面后刷新。');
+      }, true);
+    })();
+  </script>
+
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
