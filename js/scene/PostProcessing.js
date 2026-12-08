@@ -165,102 +165,207 @@ const CINEMA_GRADE_SHADER = {
  * Creates the full HDR MSAA EffectComposer pipeline.
  */
 export function createPostProcessing(renderer, scene, camera, theme, presetId = 'cinema') {
-  const width = Math.max(1, window.innerWidth);
-  const height = Math.max(1, window.innerHeight);
-  const dpr = renderer.getPixelRatio();
+  const size = renderer.getSize(new THREE.Vector2());
+  let width = Math.max(1, Math.floor(size.x));
+  let height = Math.max(1, Math.floor(size.y));
+  let dpr = renderer.getPixelRatio();
+  let activePreset = VFX_PRESETS[presetId] || VFX_PRESETS.cinema;
+  let pipeline = null;
+  let fallbackReason = '';
 
-  // Disable renderer toneMapping so RenderPass outputs true linear HDR values (> 1.0)
-  // into our HalfFloat target; CinemaGradeShader handles ACES tone mapping + sRGB output.
-  renderer.toneMapping = THREE.NoToneMapping;
-
-  const rtParams = {
-    type: THREE.HalfFloatType,
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
-    format: THREE.RGBAFormat,
-  };
-  if (renderer.capabilities.isWebGL2) {
-    rtParams.samples = 4; // Crisp hardware MSAA on 126,000 3D needles!
+  // Keep the scene visible even when a particular GPU cannot create an HDR MSAA target.
+  function useDirectRenderer(reason) {
+    fallbackReason = reason || 'Post-processing unavailable';
+    console.warn('[Project Noël] Using safe WebGL renderer fallback:', fallbackReason);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = activePreset.exposure;
+    pipeline = null;
   }
 
-  const renderTarget = new THREE.WebGLRenderTarget(
-    Math.floor(width * dpr),
-    Math.floor(height * dpr),
-    rtParams
-  );
+  function disposePipeline(candidate) {
+    if (!candidate) return;
+    try { candidate.composer?.dispose(); } catch (e) { console.warn(e); }
+    try { candidate.bloomPass?.dispose(); } catch (e) { console.warn(e); }
+    try { candidate.gradePass?.dispose(); } catch (e) { console.warn(e); }
+  }
 
-  const composer = new EffectComposer(renderer, renderTarget);
-  composer.setPixelRatio(dpr);
-  composer.setSize(width, height);
+  function buildPipeline(targetType, samples) {
+    // The supplied render target uses CSS pixels. EffectComposer applies DPR exactly once.
+    const target = new THREE.WebGLRenderTarget(width, height, {
+      type: targetType,
+      format: THREE.RGBAFormat,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      depthBuffer: true,
+      stencilBuffer: false,
+      samples: Math.max(0, samples | 0),
+    });
+    target.texture.generateMipmaps = false;
 
-  const renderPass = new RenderPass(scene, camera);
-  composer.addPass(renderPass);
+    let composer = null;
+    let bloomPass = null;
+    let gradePass = null;
+    try {
+      composer = new EffectComposer(renderer, target);
+      composer.setPixelRatio(dpr);
+      composer.setSize(width, height);
 
-  const preset = VFX_PRESETS[presetId] || VFX_PRESETS.cinema;
+      composer.addPass(new RenderPass(scene, camera));
 
-  const bloomPass = new UnrealBloomPass(
-    new THREE.Vector2(width, height),
-    preset.bloomStrength,
-    preset.bloomRadius,
-    preset.bloomThreshold
-  );
-  composer.addPass(bloomPass);
+      bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(width * dpr, height * dpr),
+        activePreset.bloomStrength,
+        activePreset.bloomRadius,
+        activePreset.bloomThreshold
+      );
+      composer.addPass(bloomPass);
 
-  const gradePass = new ShaderPass(CINEMA_GRADE_SHADER);
-  gradePass.uniforms.uResolution.value.set(width * dpr, height * dpr);
-  gradePass.uniforms.uAnamorphicTint.value.setHex(theme.garlandHalo);
-  composer.addPass(gradePass);
+      gradePass = new ShaderPass(CINEMA_GRADE_SHADER);
+      gradePass.material.toneMapped = false;
+      gradePass.uniforms.uResolution.value.set(width * dpr, height * dpr);
+      gradePass.uniforms.uAnamorphicTint.value.setHex(theme.garlandHalo);
+      composer.addPass(gradePass);
 
-  let activePreset = preset;
+      return { target, composer, bloomPass, gradePass, targetType, samples };
+    } catch (error) {
+      try { composer?.dispose(); } catch {}
+      try { bloomPass?.dispose(); } catch {}
+      try { gradePass?.dispose(); } catch {}
+      try { target.dispose(); } catch {}
+      throw error;
+    }
+  }
+
+  // Prefer float HDR + MSAA, then float HDR without MSAA, then universally supported 8-bit.
+  // Some integrated GPUs expose WebGL2 but cannot render to multisampled RGBA16F targets.
+  const canRenderFloat = (() => {
+    try {
+      return renderer.capabilities.isWebGL2 &&
+        renderer.extensions &&
+        renderer.extensions.has('EXT_color_buffer_float');
+    } catch {
+      return false;
+    }
+  })();
+
+  const maxSamples = renderer.capabilities.isWebGL2
+    ? Math.max(0, Math.min(4, Number(renderer.capabilities.maxSamples) || 0))
+    : 0;
+
+  const candidates = [];
+  if (canRenderFloat && maxSamples > 0) {
+    candidates.push({ type: THREE.HalfFloatType, samples: maxSamples });
+  }
+  if (canRenderFloat) {
+    candidates.push({ type: THREE.HalfFloatType, samples: 0 });
+  }
+  candidates.push({ type: THREE.UnsignedByteType, samples: 0 });
+
+  let lastError = null;
+  for (const candidate of candidates) {
+    try {
+      renderer.toneMapping = THREE.NoToneMapping;
+      pipeline = buildPipeline(candidate.type, candidate.samples);
+      console.info(
+        '[Project Noël] Post-processing active:',
+        candidate.type === THREE.HalfFloatType ? 'HDR HalfFloat' : '8-bit fallback',
+        'MSAA samples:', candidate.samples
+      );
+      break;
+    } catch (error) {
+      lastError = error;
+      console.warn(
+        '[Project Noël] Post-processing target failed; trying a safer mode.',
+        error
+      );
+    }
+  }
+
+  if (!pipeline) {
+    useDirectRenderer(lastError?.message || 'Could not initialise EffectComposer');
+  }
 
   function setPreset(nextPresetId) {
     activePreset = VFX_PRESETS[nextPresetId] || VFX_PRESETS.cinema;
-    bloomPass.strength = activePreset.bloomStrength;
-    bloomPass.radius = activePreset.bloomRadius;
-    bloomPass.threshold = activePreset.bloomThreshold;
 
-    gradePass.uniforms.uExposure.value = activePreset.exposure;
-    gradePass.uniforms.uAnamorphicStrength.value = activePreset.anamorphicStrength;
-    gradePass.uniforms.uVignette.value = activePreset.vignette;
-    gradePass.uniforms.uChromatic.value = activePreset.chromatic;
-    gradePass.uniforms.uGrain.value = activePreset.grain;
+    if (pipeline) {
+      pipeline.bloomPass.strength = activePreset.bloomStrength;
+      pipeline.bloomPass.radius = activePreset.bloomRadius;
+      pipeline.bloomPass.threshold = activePreset.bloomThreshold;
+
+      pipeline.gradePass.uniforms.uExposure.value = activePreset.exposure;
+      pipeline.gradePass.uniforms.uAnamorphicStrength.value = activePreset.anamorphicStrength;
+      pipeline.gradePass.uniforms.uVignette.value = activePreset.vignette;
+      pipeline.gradePass.uniforms.uChromatic.value = activePreset.chromatic;
+      pipeline.gradePass.uniforms.uGrain.value = activePreset.grain;
+    } else {
+      renderer.toneMappingExposure = activePreset.exposure;
+    }
     return activePreset;
+  }
+
+  function setTheme(nextTheme) {
+    if (pipeline) {
+      pipeline.gradePass.uniforms.uAnamorphicTint.value.setHex(nextTheme.garlandHalo);
+    }
+  }
+
+  function setSize(w, h, nextDpr = dpr) {
+    width = Math.max(1, Math.floor(w));
+    height = Math.max(1, Math.floor(h));
+    dpr = Math.max(1, Math.min(2, Number(nextDpr) || 1));
+
+    if (pipeline) {
+      try {
+        pipeline.composer.setPixelRatio(dpr);
+        pipeline.composer.setSize(width, height);
+        pipeline.gradePass.uniforms.uResolution.value.set(width * dpr, height * dpr);
+      } catch (error) {
+        disposePipeline(pipeline);
+        pipeline = null;
+        useDirectRenderer(error?.message || 'Resize failed');
+      }
+    }
+  }
+
+  function render(time = 0) {
+    if (pipeline) {
+      try {
+        pipeline.gradePass.uniforms.uTime.value = time;
+        pipeline.composer.render();
+        return;
+      } catch (error) {
+        disposePipeline(pipeline);
+        pipeline = null;
+        useDirectRenderer(error?.message || 'EffectComposer render failed');
+      }
+    }
+
+    // Final fallback: ordinary Three.js rendering remains available, never leave a black page.
+    renderer.render(scene, camera);
+  }
+
+  function dispose() {
+    disposePipeline(pipeline);
+    pipeline = null;
   }
 
   setPreset(presetId);
 
-  function setTheme(nextTheme) {
-    gradePass.uniforms.uAnamorphicTint.value.setHex(nextTheme.garlandHalo);
-  }
-
-  function setSize(w, h, nextDpr) {
-    composer.setPixelRatio(nextDpr);
-    composer.setSize(w, h);
-    bloomPass.setSize(w, h);
-    gradePass.uniforms.uResolution.value.set(w * nextDpr, h * nextDpr);
-  }
-
-  function render(time) {
-    gradePass.uniforms.uTime.value = time;
-    composer.render();
-  }
-
-  function dispose() {
-    renderTarget.dispose();
-    bloomPass.dispose();
-    gradePass.dispose();
-    composer.dispose();
-  }
-
   return {
-    composer,
-    bloomPass,
-    gradePass,
     getPreset: () => activePreset,
     setPreset,
     setTheme,
     setSize,
     render,
     dispose,
+    get isFallback() { return !pipeline; },
+    get fallbackReason() { return fallbackReason; },
+    get activeMode() {
+      if (!pipeline) return 'direct';
+      return pipeline.targetType === THREE.HalfFloatType
+        ? (pipeline.samples > 0 ? 'hdr-msaa' : 'hdr')
+        : 'ldr-safe';
+    },
   };
 }
