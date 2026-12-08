@@ -123,14 +123,14 @@ const CINEMA_GRADE_SHADER = {
         vec3 streak = vec3(0.0);
         float texelX = 1.0 / max(1.0, uResolution.x);
         // 9-tap wide Gaussian horizontal flare tapping only highlights above HDR 1.05
-        const float offsets[4] = float[4](6.0, 15.0, 29.0, 48.0);
-        const float weights[4] = float[4](0.36, 0.27, 0.18, 0.10);
-
         for (int i = 0; i < 4; i++) {
-          float dx = offsets[i] * texelX;
+          // Scalar branches keep this shader compatible with GLSL ES 1.00 drivers.
+          float offsetPixels = i == 0 ? 6.0 : (i == 1 ? 15.0 : (i == 2 ? 29.0 : 48.0));
+          float tapWeight = i == 0 ? 0.36 : (i == 1 ? 0.27 : (i == 2 ? 0.18 : 0.10));
+          float dx = offsetPixels * texelX;
           vec3 sL = texture2D(tDiffuse, clamp(vUv - vec2(dx, 0.0), 0.001, 0.999)).rgb;
           vec3 sR = texture2D(tDiffuse, clamp(vUv + vec2(dx, 0.0), 0.001, 0.999)).rgb;
-          streak += (max(sL - vec3(1.05), vec3(0.0)) + max(sR - vec3(1.05), vec3(0.0))) * weights[i];
+          streak += (max(sL - vec3(1.05), vec3(0.0)) + max(sR - vec3(1.05), vec3(0.0))) * tapWeight;
         }
         hdrCol += streak * uAnamorphicTint * uAnamorphicStrength;
       }
