@@ -113,6 +113,9 @@ from light import forever</pre>
         event.preventDefault();
         show('WebGL 图形上下文丢失', '浏览器或显卡重置了 WebGL。请关闭其他 3D 页面后刷新。');
       }, true);
+      window.addEventListener('noel:shadererror', (event) => {
+        show('PROJECT NOËL WebGL Shader 编译错误', event.detail || 'Shader compilation failed');
+      });
     })();
   </script>
 
