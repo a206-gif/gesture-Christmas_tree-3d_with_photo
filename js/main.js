@@ -55,6 +55,20 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
+// Report WebGL shader compilation failures instead of leaving a silent black canvas.
+renderer.debug.checkShaderErrors = true;
+renderer.debug.onShaderError = (gl, program, vertexShader, fragmentShader) => {
+  const details = [
+    gl.getProgramInfoLog(program) || '',
+    gl.getShaderInfoLog(vertexShader) || '',
+    gl.getShaderInfoLog(fragmentShader) || '',
+  ].filter(Boolean).join('\n');
+  console.error('[Project Noël] WebGL shader compilation/link error:', details);
+  window.dispatchEvent(new CustomEvent('noel:shadererror', {
+    detail: details || 'A WebGL shader failed to compile or link.',
+  }));
+};
+
 const scene = new THREE.Scene();
 
 const DEFAULT_CAM_AZIMUTH = 0.0;
