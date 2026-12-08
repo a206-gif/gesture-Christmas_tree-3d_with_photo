@@ -1,17 +1,16 @@
 /**
  * js/main.js
- * Project Noël — Phase 2 Full Scene Integration
+ * Project Noël — Phase 2 Full Scene + Cinema HDR VFX Pipeline Integration
  *
  * Integrates:
  *   - 5-Layer Procedural High-Detail 3D Spruce Tree (Trunk, 96 Primary, ~384 Secondary,
- *     ~1,986 Tertiary Twigs, 126,000 Individual 3D Needles, 36,000 Branch-Anchored Stardust,
- *     Tip Frost Highlights, Independent 7.65-Turn 3D Spiral Garland)
- *   - 3D Faceted Crystal Hero/Topper Star + 8-Ray Starburst + Golden Wireframe Bells +
- *     6-Pointed Crystal Snowflakes + Glossy Baubles
- *   - Original 4K Polar Night Environment (Midnight Sky, Multi-Curtain Aurora Borealis,
- *     Starfield, Low-Poly Mountains, Frozen Lake Aurora Reflection, Drifting Snow)
- *   - Full 0-20s Timeline Controls, 4 Themes (Default: Original Ice-Silver), Winter Chimes Audio,
- *     Subtle 3D Camera Drag-Inspect (double-click to reset), and URL capture hooks (?t= & ?capture=1)
+ *     ~1,986 Tertiary Twigs, 126,000 Translucent Crystal 3D Needles, 36,000 HDR Branch Stardust,
+ *     Internal Starlight Pockets, HDR Tip Frost Highlights, Independent HDR 3D Spiral Garland)
+ *   - Seamless HDR 8-Ray Topper Star + Glowing Golden Wireframe Bells + Crystal Snowflakes + Glossy Baubles
+ *   - Sweeping Polar Aurora, Seamless Horizon Mist, Misty Low-Poly Mountains, Frozen Lake with
+ *     Tree + Aurora Reflection & Foreground Bokeh Snow
+ *   - WebGL2 4x MSAA HalfFloat HDR EffectComposer (UnrealBloomPass + CinemaGradeShader)
+ *   - Live VFX Preset Switching (Cinema / Dreamy / Crisp) & 1-Click Composite Cinema Photo Capture (Snap)
  */
 
 import * as THREE from 'three';
@@ -24,13 +23,15 @@ import { createSpiralGarland } from './tree/SpiralGarland.js';
 import { createTreeOrnaments } from './tree/TreeOrnaments.js';
 import { evaluateTimeline, TOTAL_DURATION } from './tree/TreeAnimation.js';
 import { createEnvironmentScene } from './scene/EnvironmentScene.js';
+import { createPostProcessing, VFX_PRESETS } from './scene/PostProcessing.js';
 import { WinterChimesAudio } from './scene/AudioChimes.js';
 
 // -----------------------------------------------------------------------------
-// URL PARAMS (Optional deterministic frame inspection: ?t=14&theme=silver&capture=1)
+// URL PARAMS (?t=14&theme=silver&vfx=cinema&capture=1)
 // -----------------------------------------------------------------------------
 const urlParams = new URLSearchParams(window.location.search);
 const initialThemeId = THEMES[urlParams.get('theme')] ? urlParams.get('theme') : DEFAULT_THEME;
+const initialVfxId = VFX_PRESETS[urlParams.get('vfx')] ? urlParams.get('vfx') : 'cinema';
 const captureMode = urlParams.get('capture') === '1';
 const forcedTimeParam = urlParams.get('t');
 const hasForcedTime = forcedTimeParam !== null && !Number.isNaN(parseFloat(forcedTimeParam));
@@ -40,7 +41,7 @@ if (captureMode) {
 }
 
 // -----------------------------------------------------------------------------
-// RENDERER, SCENE & CINEMATIC 16:9 CAMERA (Calibrated to Original 4K Framing)
+// RENDERER, SCENE & CINEMATIC 16:9 CAMERA
 // -----------------------------------------------------------------------------
 const canvas = document.getElementById('scene');
 const renderer = new THREE.WebGLRenderer({
@@ -48,13 +49,11 @@ const renderer = new THREE.WebGLRenderer({
   antialias: true,
   alpha: false,
   powerPreference: 'high-performance',
-  preserveDrawingBuffer: captureMode,
+  preserveDrawingBuffer: true, // Enables clean 1-click cinema photo Snap exports
 });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.04;
 
 const scene = new THREE.Scene();
 
@@ -73,7 +72,7 @@ camera.position.set(0, DEFAULT_CAM_ELEVATION, DEFAULT_CAM_RADIUS);
 camera.lookAt(DEFAULT_TARGET);
 
 // -----------------------------------------------------------------------------
-// BUILD THEME, ENVIRONMENT & 5-LAYER HIGH-DETAIL 3D SPRUCE TREE
+// BUILD THEME, ENVIRONMENT, 5-LAYER 3D SPRUCE & HDR POST-PROCESSING
 // -----------------------------------------------------------------------------
 let currentTheme = getTheme(initialThemeId);
 
@@ -91,20 +90,18 @@ if (starFieldObj) {
   starFieldObj.scale.set(1.0, 0.76, 1.0);
 }
 
-// Generate deterministic procedural 3D spruce tree topology & datasets
 const treeData = generateSpruceTree();
 
-// Tree root rotates slowly on Y-axis after apex crown completion
 const treeRoot = new THREE.Group();
 treeRoot.name = 'SpruceTreeRoot';
 scene.add(treeRoot);
 
-const branchLayers = createBranchLayers(treeData, currentTheme);       // Layers 1 & 4
-const needleLayer = createNeedleLayer(treeData, currentTheme);         // Layer 2
-const stardustLayer = createStardustLayer(treeData, currentTheme);     // Layer 3
-const spiralGarland = createSpiralGarland(treeData.config, currentTheme); // Layer 5 + Opening Comet
-const baseRings = createBaseRippleRings(currentTheme);                 // Lake Surface Ripple Rings
-const ornaments = createTreeOrnaments(treeData, currentTheme);         // Star + Bells + Snowflakes + Baubles
+const branchLayers = createBranchLayers(treeData, currentTheme);
+const needleLayer = createNeedleLayer(treeData, currentTheme);
+const stardustLayer = createStardustLayer(treeData, currentTheme);
+const spiralGarland = createSpiralGarland(treeData.config, currentTheme);
+const baseRings = createBaseRippleRings(currentTheme);
+const ornaments = createTreeOrnaments(treeData, currentTheme);
 
 treeRoot.add(
   branchLayers.branchMesh,
@@ -115,7 +112,6 @@ treeRoot.add(
   ornaments.ornamentsGroup
 );
 
-// World-space elements (lake ripple rings, opening comet trail, comet embers, hero/topper star)
 scene.add(
   baseRings.points,
   spiralGarland.cometGroup,
@@ -123,19 +119,39 @@ scene.add(
   ornaments.starGroup
 );
 
+// HDR 4x MSAA Post-Processing Pipeline (UnrealBloom + Anamorphic Flare + ACES Film Grade)
+const postFX = createPostProcessing(renderer, scene, camera, currentTheme, initialVfxId);
+
 // -----------------------------------------------------------------------------
-// DOM ELEMENTS & THEME APPLICATION
+// DOM ELEMENTS & THEME / VFX CONTROLS
 // -----------------------------------------------------------------------------
 const btnPlay = document.getElementById('btn-play');
 const btnReplay = document.getElementById('btn-replay');
 const timeSlider = document.getElementById('time-slider');
 const timeLabel = document.getElementById('time-label');
+const btnVfx = document.getElementById('btn-vfx');
+const btnSnap = document.getElementById('btn-snap');
 const btnAudio = document.getElementById('btn-audio');
 const swatchButtons = Array.from(document.querySelectorAll('.swatch'));
 const greetingLayer = document.getElementById('greeting-layer');
+const greetingText = document.getElementById('greeting-text');
 const codeTrack = document.getElementById('code-track');
 
 const audioChimes = new WinterChimesAudio();
+const vfxOrder = ['cinema', 'ultra', 'raw'];
+let vfxIndex = Math.max(0, vfxOrder.indexOf(initialVfxId));
+
+function syncVfxButton() {
+  const preset = postFX.getPreset();
+  btnVfx.textContent = preset.label;
+  btnVfx.classList.toggle('active', preset.id !== 'raw');
+}
+
+function cycleVfxPreset() {
+  vfxIndex = (vfxIndex + 1) % vfxOrder.length;
+  postFX.setPreset(vfxOrder[vfxIndex]);
+  syncVfxButton();
+}
 
 function applyTheme(themeId) {
   currentTheme = getTheme(themeId);
@@ -148,6 +164,7 @@ function applyTheme(themeId) {
   spiralGarland.setTheme(currentTheme);
   baseRings.setTheme(currentTheme);
   ornaments.setTheme(currentTheme);
+  postFX.setTheme(currentTheme);
 
   const rootStyle = document.documentElement.style;
   rootStyle.setProperty('--dock-accent', currentTheme.cssAccent);
@@ -161,6 +178,91 @@ function applyTheme(themeId) {
 }
 
 applyTheme(initialThemeId);
+syncVfxButton();
+
+// -----------------------------------------------------------------------------
+// 1-CLICK COMPOSITE CINEMA PHOTO EXPORT (WebGL HDR + Typography Overlay -> PNG)
+// -----------------------------------------------------------------------------
+function captureCinemaStill() {
+  const visualTime = captureMode ? sceneTime : ambientClock;
+  postFX.render(visualTime);
+
+  const glCanvas = renderer.domElement;
+  const w = glCanvas.width;
+  const h = glCanvas.height;
+  const scale = w / Math.max(1, window.innerWidth);
+
+  const outCanvas = document.createElement('canvas');
+  outCanvas.width = w;
+  outCanvas.height = h;
+  const ctx = outCanvas.getContext('2d');
+
+  // 1. Copy rendered HDR post-processed WebGL frame
+  ctx.drawImage(glCanvas, 0, 0, w, h);
+
+  // 2. Composite subtle left-side poetic code column (if visible on viewport width)
+  if (window.innerWidth > 860 && codeTrack) {
+    const codeLines = codeTrack.textContent.split('\n');
+    const leftX = Math.max(18, Math.min(68, window.innerWidth * 0.03)) * scale;
+    const topY = window.innerHeight * 0.095 * scale;
+    const bottomY = window.innerHeight * 0.74 * scale;
+    const fontPx = Math.max(10, Math.min(14.5, window.innerWidth * 0.0076)) * scale;
+    const lineH = fontPx * 1.56;
+    const scrollOffset = -animState.codeScrollProgress * 92.0 * scale;
+
+    ctx.save();
+    ctx.font = `300 ${fontPx.toFixed(1)}px "JetBrains Mono", monospace`;
+    ctx.textBaseline = 'top';
+
+    for (let i = 0; i < codeLines.length; i++) {
+      const ly = topY + scrollOffset + i * lineH;
+      if (ly < topY - lineH || ly > bottomY) continue;
+      const topFade = Math.max(0, Math.min(1, (ly - topY) / ((bottomY - topY) * 0.15)));
+      const botFade = Math.max(0, Math.min(1, (bottomY - ly) / ((bottomY - topY) * 0.30)));
+      const alpha = topFade * botFade;
+      if (alpha <= 0.01) continue;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = currentTheme.codeColor;
+      ctx.fillText(codeLines[i], leftX, ly);
+    }
+    ctx.restore();
+  }
+
+  // 3. Composite luminous metallic "Merry Christmas" script greeting
+  if (animState.greetingAlpha > 0.01 && greetingText) {
+    const gFontPx = Math.max(32, Math.min(86, window.innerWidth * 0.0415)) * scale;
+    const bottomPad = Math.max(14, Math.min(46, window.innerHeight * 0.028)) * scale;
+    const gOffset = (1.0 - animState.greetingAlpha) * 12.0 * scale;
+    const textY = h - bottomPad - gFontPx * 0.25 + gOffset;
+
+    ctx.save();
+    ctx.globalAlpha = animState.greetingAlpha;
+    ctx.font = `400 ${gFontPx.toFixed(1)}px "Great Vibes", cursive`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+
+    const grad = ctx.createLinearGradient(0, textY - gFontPx * 0.85, 0, textY + gFontPx * 0.15);
+    grad.addColorStop(0.12, '#ffffff');
+    grad.addColorStop(0.62, currentTheme.greetingColor);
+    grad.addColorStop(1.0, currentTheme.cssAccent);
+
+    ctx.shadowColor = currentTheme.greetingGlow;
+    ctx.shadowBlur = 22 * scale;
+    ctx.fillStyle = grad;
+    ctx.fillText('Merry Christmas', w * 0.5, textY);
+
+    ctx.shadowBlur = 8 * scale;
+    ctx.fillText('Merry Christmas', w * 0.5, textY);
+    ctx.restore();
+  }
+
+  const a = document.createElement('a');
+  a.href = outCanvas.toDataURL('image/png');
+  a.download = `merry-christmas-${currentTheme.id}-${postFX.getPreset().id}-${sceneTime.toFixed(1)}s.png`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
 
 // -----------------------------------------------------------------------------
 // SUBTLE INTERACTIVE 3D CAMERA INSPECT (Drag to Orbit, Scroll to Zoom, DblClick Reset)
@@ -273,6 +375,9 @@ swatchButtons.forEach((btn) => {
   });
 });
 
+btnVfx.addEventListener('click', cycleVfxPreset);
+btnSnap.addEventListener('click', captureCinemaStill);
+
 btnAudio.addEventListener('click', () => {
   const on = audioChimes.toggle();
   btnAudio.textContent = on ? 'Chimes: On' : 'Chimes: Off';
@@ -289,6 +394,10 @@ window.addEventListener('keydown', (e) => {
     sceneTime = 0.0;
     isPlaying = true;
     syncTimelineUI();
+  } else if (e.key === 'v' || e.key === 'V') {
+    cycleVfxPreset();
+  } else if (e.key === 'p' || e.key === 'P') {
+    captureCinemaStill();
   } else if (e.key === '1') {
     applyTheme('silver');
   } else if (e.key === '2') {
@@ -300,7 +409,6 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Briefly reveal dock on touch devices when tapping canvas
 let uiHideTimer = null;
 window.addEventListener('touchstart', () => {
   document.body.classList.add('ui-visible');
@@ -314,6 +422,7 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
+  postFX.setSize(window.innerWidth, window.innerHeight, dpr);
 });
 
 // -----------------------------------------------------------------------------
@@ -328,8 +437,8 @@ function updateCamera(dt) {
   camControl.currentElev += (camControl.targetElev - camControl.currentElev) * damp;
   camControl.currentRadius += (camControl.targetRadius - camControl.currentRadius) * damp;
 
-  // Whisper-subtle pointer parallax only when not in deterministic capture mode
-  const parallaxAz = captureMode ? 0 : camControl.pointerX * 0.022;  const parallaxEl = captureMode ? 0 : -camControl.pointerY * 0.14;
+  const parallaxAz = captureMode ? 0 : camControl.pointerX * 0.022;
+  const parallaxEl = captureMode ? 0 : -camControl.pointerY * 0.14;
 
   const az = camControl.currentAzimuth + parallaxAz;
   const rad = camControl.currentRadius;
@@ -358,14 +467,12 @@ function renderFrame(nowMs) {
     timeSlider.value = sceneTime.toFixed(2);
     timeLabel.textContent = `${sceneTime.toFixed(1)}s`;
   } else if (!hasForcedTime && !captureMode) {
-    // Keep subtle aurora shimmer & snow alive while paused interactively
     ambientClock += dt * 0.35;
   }
 
   evaluateTimeline(sceneTime, treeData.config, treeData.apexPosition, animState);
   updateCamera(dt);
 
-  // Rotate full 3D spruce smoothly on Y-axis after crown arrival
   treeRoot.rotation.y = animState.treeRotationY;
 
   const dpr = renderer.getPixelRatio();
@@ -379,20 +486,17 @@ function renderFrame(nowMs) {
   baseRings.update(visualTime, animState.innerRingProgress, animState.outerRingProgress, dpr);
   ornaments.update(visualTime, animState, camera, dpr);
 
-  // Update "Merry Christmas" greeting reveal
   const gAlpha = animState.greetingAlpha;
   greetingLayer.style.opacity = gAlpha.toFixed(4);
   const gOffset = (1.0 - gAlpha) * 12.0;
   greetingLayer.style.transform = `translate3d(0, ${gOffset.toFixed(2)}px, 0)`;
 
-  // Synchronize left poetic code subtle upward drift with timeline
   const scrollPx = -animState.codeScrollProgress * 92.0;
   codeTrack.style.transform = `translate3d(0, ${scrollPx.toFixed(2)}px, 0)`;
 
-  renderer.render(scene, camera);
+  postFX.render(visualTime);
 }
 
-// Cleanup GPU resources cleanly on unload
 window.addEventListener('beforeunload', () => {
   audioChimes.dispose();
   envScene.dispose();
@@ -402,6 +506,7 @@ window.addEventListener('beforeunload', () => {
   spiralGarland.dispose();
   baseRings.dispose();
   ornaments.dispose();
+  postFX.dispose();
   renderer.dispose();
 });
 

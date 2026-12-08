@@ -1,14 +1,10 @@
 /**
  * js/tree/SpiralGarland.js
- * Layer 5: Independent 3D Spiral Light Garland + Opening 0-2.45s Star Flight Comet Trail.
+ * Upgraded Cinema-HDR Layer 5: Luminous Optical Energy Spiral Garland + HDR Comet Trail.
  *
- * Key design guarantees:
- *   - Garland is strictly an independent 3D decorative helix wrapping around outer
- *     spruce bough tips (never replacing branch geometry).
- *   - Uses depthTest: true so foreground 3D branches & needles authentically occlude
- *     the rear helical sweep, paired with a whisper-subtle atmospheric bleed pass.
- *   - Exports getSpiralPoint() and getCometPoint() so the hero star, comet trail,
- *     and helical ribbon share exact sub-millimeter 3D coordinates.
+ * Calibrated for HalfFloat HDR + UnrealBloomPass:
+ *   - Slimmer razor-sharp HDR core filament (luminance ~ 1.8 - 3.0) produces buttery
+ *     cinema halation around the spiral ribbon while preserving true 3D branch occlusion. *   - Soft optical ice-halo sleeve + 340 travelling HDR 4-point starlight sparks.
  */
 
 import * as THREE from 'three';
@@ -18,10 +14,6 @@ const TWO_PI = Math.PI * 2;
 const SPIRAL_TURNS = 7.65;
 const SPIRAL_THETA_START = -0.32 * Math.PI;
 
-/**
- * Exact 3D helical path around the spruce canopy (u in [0, 1], base to apex).
- * Front sweeps (z > 0) climb smoothly from right to left, matching original 4K video.
- */
 export function getSpiralPoint(u, treeConfig = TREE_CONFIG, out = new THREE.Vector3()) {
   const clamped = Math.max(0, Math.min(1, u));
   const H = treeConfig.height;
@@ -36,13 +28,6 @@ export function getSpiralPoint(u, treeConfig = TREE_CONFIG, out = new THREE.Vect
   return out.set(Math.cos(theta) * r, y, Math.sin(theta) * r);
 }
 
-/**
- * Smooth C1-continuous 3D flight curve for the hero star during t = 0..2.45s.
- * u = 0.00 (t=0s): hovers above lake slightly left of center
- * u = 0.35 (t=1s): rises slightly as first base stardust circle ignites
- * u = 0.72 (t=2s): swoops far left trailing silver comet ribbon
- * u = 1.00 (t=2.45s): enters getSpiralPoint(0) seamlessly
- */
 const _cometCurveCache = new WeakMap();
 
 function getCometCurve(treeConfig) {
@@ -68,13 +53,9 @@ function getCometCurve(treeConfig) {
 
 export function getCometPoint(u, treeConfig = TREE_CONFIG, out = new THREE.Vector3()) {
   const curve = getCometCurve(treeConfig);
-  const pt = curve.getPoint(Math.max(0, Math.min(1, u)));
-  return out.copy(pt);
+  return out.copy(curve.getPoint(Math.max(0, Math.min(1, u))));
 }
 
-/**
- * Builds a clean parallel-transport tube BufferGeometry along a sampled 3D curve.
- */
 function buildCurveTubeGeometry(points, radialSegs, radiusFn) {
   const segCount = points.length - 1;
   const stride = radialSegs + 1;
@@ -180,6 +161,7 @@ const GARLAND_FRAGMENT = /* glsl */ `
   uniform float uOpacity;
   uniform float uFalloffPow;
   uniform float uHeadGlow;
+  uniform float uHdrGain;
 
   varying float vU;
   varying vec3 vNormalWorld;
@@ -192,19 +174,18 @@ const GARLAND_FRAGMENT = /* glsl */ `
     vec3 V = normalize(cameraPosition - vWorldPos);
     float facing = pow(max(abs(dot(N, V)), 0.0), uFalloffPow);
 
-    // Taper smoothly at very start, tip, and advancing head
     float startFade = smoothstep(0.0, 0.035, vU);
-    float apexFade = 1.0 - smoothstep(0.96, 1.0, vU) * 0.45;
+    float apexFade = 1.0 - smoothstep(0.96, 1.0, vU) * 0.40;
     float headFade = smoothstep(uProgress, max(0.0, uProgress - 0.015), vU);
-    float headSpark = exp(-max(0.0, uProgress - vU) * 42.0) * uHeadGlow * step(uProgress, 0.995);
+    float headSpark = exp(-max(0.0, uProgress - vU) * 38.0) * uHeadGlow * step(uProgress, 0.995);
 
-    // Delicate flowing light pulses gliding along the spiral ribbon
-    float pulse1 = pow(0.5 + 0.5 * sin(vU * 48.0 - uTime * 2.4), 6.0);
-    float pulse2 = pow(0.5 + 0.5 * sin(vU * 23.0 + uTime * 1.4), 4.0);
-    float flow = 0.80 + 0.35 * pulse1 + 0.18 * pulse2 + headSpark;
+    // Silky luminous starlight waves gliding along the spiral ribbon
+    float pulse1 = pow(0.5 + 0.5 * sin(vU * 44.0 - uTime * 2.4), 6.0);
+    float pulse2 = pow(0.5 + 0.5 * sin(vU * 21.0 + uTime * 1.4), 4.0);
+    float energy = (0.88 + 0.65 * pulse1 + 0.26 * pulse2 + headSpark) * uHdrGain;
 
-    float alpha = facing * startFade * apexFade * headFade * uOpacity * flow;
-    gl_FragColor = vec4(uColor * (0.95 + 0.45 * pulse1 + headSpark * 0.8), clamp(alpha, 0.0, 0.96));
+    float alpha = facing * startFade * apexFade * headFade * uOpacity;
+    gl_FragColor = vec4(uColor * energy, clamp(alpha, 0.0, 0.96));
   }
 `;
 
@@ -217,18 +198,20 @@ const BEAD_VERTEX = /* glsl */ `
   uniform float uPixelRatio;
 
   varying float vAlpha;
+  varying float vSpark;
 
   void main() {
     float vis = step(aBeadU, uProgress) * smoothstep(0.01, 0.06, aBeadU);
-    float wave = 0.5 + 0.5 * sin(aBeadU * 38.0 - uTime * 2.8 + aSeed * 6.28318);
+    float wave = 0.5 + 0.5 * sin(aBeadU * 36.0 - uTime * 2.9 + aSeed * 6.28318);
     float shimmer = pow(wave, 5.0);
+    vSpark = shimmer;
 
     vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mvPos;
 
-    float size = (1.8 + 3.2 * shimmer) * (24.0 / max(1.5, -mvPos.z)) * uPixelRatio * vis;
-    gl_PointSize = clamp(size, 0.0, 14.0 * uPixelRatio);
-    vAlpha = vis * (0.25 + 0.75 * shimmer);
+    float size = (2.2 + 4.4 * shimmer) * (26.0 / max(1.5, -mvPos.z)) * uPixelRatio * vis;
+    gl_PointSize = clamp(size, 0.0, 18.0 * uPixelRatio);
+    vAlpha = vis * (0.28 + 0.72 * shimmer);
   }
 `;
 
@@ -236,6 +219,7 @@ const BEAD_FRAGMENT = /* glsl */ `
   uniform vec3 uBeadColor;
 
   varying float vAlpha;
+  varying float vSpark;
 
   void main() {
     if (vAlpha <= 0.01) discard;
@@ -243,11 +227,12 @@ const BEAD_FRAGMENT = /* glsl */ `
     float r = length(p) * 2.0;
     if (r > 1.0) discard;
 
-    float core = exp(-r * r * 8.5);
-    float crossRay = exp(-abs(p.x) * 18.0) * exp(-abs(p.y) * 4.5) +
-                     exp(-abs(p.y) * 18.0) * exp(-abs(p.x) * 4.5);
-    float mask = core + crossRay * 0.42;
-    gl_FragColor = vec4(uBeadColor, clamp(mask * vAlpha * 0.88, 0.0, 0.95));
+    float core = exp(-r * r * 9.5);
+    float crossRay = exp(-abs(p.x) * 22.0) * exp(-abs(p.y) * 4.0) +
+                     exp(-abs(p.y) * 22.0) * exp(-abs(p.x) * 4.0);
+    float mask = core + crossRay * 0.65;
+    // HDR peak for crisp optical sparkle bloom along the spiral
+    gl_FragColor = vec4(uBeadColor * (1.55 + 1.45 * vSpark), clamp(mask * vAlpha * 0.92, 0.0, 0.96));
   }
 `;
 
@@ -258,6 +243,7 @@ const COMET_FRAGMENT = /* glsl */ `
   uniform vec3 uColor;
   uniform float uOpacity;
   uniform float uFalloffPow;
+  uniform float uHdrGain;
 
   varying float vU;
   varying vec3 vNormalWorld;
@@ -268,40 +254,37 @@ const COMET_FRAGMENT = /* glsl */ `
 
     float span = max(0.001, uCometHead - uCometTail);
     float rel = clamp((vU - uCometTail) / span, 0.0, 1.0);
-    float tailProfile = pow(rel, 1.65) * smoothstep(1.0, 0.96, rel);
+    float tailProfile = pow(rel, 1.55) * smoothstep(1.0, 0.96, rel);
 
     vec3 N = normalize(vNormalWorld);
     vec3 V = normalize(cameraPosition - vWorldPos);
     float facing = pow(max(abs(dot(N, V)), 0.0), uFalloffPow);
 
     float alpha = tailProfile * facing * uOpacity * uFadeOut;
-    gl_FragColor = vec4(uColor * (0.85 + 0.55 * rel), clamp(alpha, 0.0, 0.96));
+    gl_FragColor = vec4(uColor * (0.95 + 1.15 * rel) * uHdrGain, clamp(alpha, 0.0, 0.96));
   }
 `;
 
-/**
- * Creates Layer 5 (Independent 3D Spiral Garland) + Opening Star Comet Trail.
- */
 export function createSpiralGarland(treeConfig = TREE_CONFIG, theme) {
   const group = new THREE.Group();
   group.name = 'Layer5_SpiralGarland';
 
-  // Sample smooth helical curve
   const spiralSamples = 640;
   const spiralPoints = [];
   for (let i = 0; i <= spiralSamples; i++) {
     spiralPoints.push(getSpiralPoint(i / spiralSamples, treeConfig, new THREE.Vector3()));
   }
 
-  // 1. Razor-crisp bright inner garland ribbon (occluded behind foreground branches!)
-  const coreGeo = buildCurveTubeGeometry(spiralPoints, 6, (u) => 0.025 * (1.0 - 0.52 * u) + 0.006);
+  // 1. Slim HDR optical core filament (blooms into velvety cinema light ribbon!)
+  const coreGeo = buildCurveTubeGeometry(spiralPoints, 6, (u) => 0.020 * (1.0 - 0.52 * u) + 0.005);
   const coreUniforms = {
     uTime: { value: 0 },
     uProgress: { value: 1.0 },
     uColor: { value: new THREE.Color(theme.garlandCore) },
-    uOpacity: { value: 0.94 },
-    uFalloffPow: { value: 0.55 },
-    uHeadGlow: { value: 1.3 },
+    uOpacity: { value: 0.96 },
+    uFalloffPow: { value: 0.52 },
+    uHeadGlow: { value: 1.45 },
+    uHdrGain: { value: 1.95 },
   };
   const coreMat = new THREE.ShaderMaterial({
     uniforms: coreUniforms,
@@ -316,15 +299,16 @@ export function createSpiralGarland(treeConfig = TREE_CONFIG, theme) {
   coreMesh.name = 'SpiralGarland_Core';
   coreMesh.frustumCulled = false;
 
-  // 2. Soft volumetric optical ice-halo around the front spiral ribbon
-  const haloGeo = buildCurveTubeGeometry(spiralPoints, 6, (u) => 0.088 * (1.0 - 0.48 * u) + 0.022);
+  // 2. Silky wide optical ice-blue aura around core
+  const haloGeo = buildCurveTubeGeometry(spiralPoints, 6, (u) => 0.095 * (1.0 - 0.48 * u) + 0.024);
   const haloUniforms = {
     uTime: { value: 0 },
     uProgress: { value: 1.0 },
     uColor: { value: new THREE.Color(theme.garlandHalo) },
-    uOpacity: { value: 0.34 },
-    uFalloffPow: { value: 2.2 },
-    uHeadGlow: { value: 1.6 },
+    uOpacity: { value: 0.42 },
+    uFalloffPow: { value: 2.35 },
+    uHeadGlow: { value: 1.8 },
+    uHdrGain: { value: 1.15 },
   };
   const haloMat = new THREE.ShaderMaterial({
     uniforms: haloUniforms,
@@ -339,14 +323,15 @@ export function createSpiralGarland(treeConfig = TREE_CONFIG, theme) {
   haloMesh.name = 'SpiralGarland_Halo';
   haloMesh.frustumCulled = false;
 
-  // 3. Whisper-subtle translucent scatter behind dense branches (preserves rear continuity)
+  // 3. Whisper-subtle translucent scatter behind dense branches
   const bleedUniforms = {
     uTime: { value: 0 },
     uProgress: { value: 1.0 },
     uColor: { value: new THREE.Color(theme.garlandHalo) },
-    uOpacity: { value: 0.095 },
-    uFalloffPow: { value: 1.5 },
-    uHeadGlow: { value: 0.5 },
+    uOpacity: { value: 0.11 },
+    uFalloffPow: { value: 1.4 },
+    uHeadGlow: { value: 0.6 },
+    uHdrGain: { value: 0.95 },
   };
   const bleedMat = new THREE.ShaderMaterial({
     uniforms: bleedUniforms,
@@ -361,8 +346,8 @@ export function createSpiralGarland(treeConfig = TREE_CONFIG, theme) {
   bleedMesh.name = 'SpiralGarland_BackBleed';
   bleedMesh.frustumCulled = false;
 
-  // 4. Sparkling luminous beads gliding along the spiral path
-  const beadCount = 280;
+  // 4. 340 Travelling HDR 4-Point Starlight Sparks
+  const beadCount = 340;
   const beadPos = new Float32Array(beadCount * 3);
   const beadUs = new Float32Array(beadCount);
   const beadSeeds = new Float32Array(beadCount);
@@ -403,7 +388,7 @@ export function createSpiralGarland(treeConfig = TREE_CONFIG, theme) {
 
   group.add(bleedMesh, haloMesh, coreMesh, beadPoints);
 
-  // 5. Opening 0-2.45s Star Flight Comet Trail (lives in world space, separate from rotating tree)
+  // 5. HDR Opening 0-2.45s Star Flight Comet Trail
   const cometGroup = new THREE.Group();
   cometGroup.name = 'OpeningCometTrail';
 
@@ -413,24 +398,26 @@ export function createSpiralGarland(treeConfig = TREE_CONFIG, theme) {
     cometPoints.push(getCometPoint(i / cometSamples, treeConfig, new THREE.Vector3()));
   }
 
-  const cometCoreGeo = buildCurveTubeGeometry(cometPoints, 6, (u) => 0.022 + 0.012 * u);
-  const cometHaloGeo = buildCurveTubeGeometry(cometPoints, 6, (u) => 0.085 + 0.045 * u);
+  const cometCoreGeo = buildCurveTubeGeometry(cometPoints, 6, (u) => 0.020 + 0.012 * u);
+  const cometHaloGeo = buildCurveTubeGeometry(cometPoints, 6, (u) => 0.095 + 0.045 * u);
 
   const cometCoreUniforms = {
     uCometHead: { value: 0.0 },
     uCometTail: { value: 0.0 },
     uFadeOut: { value: 0.0 },
     uColor: { value: new THREE.Color(theme.garlandCore) },
-    uOpacity: { value: 0.95 },
+    uOpacity: { value: 0.96 },
     uFalloffPow: { value: 0.5 },
+    uHdrGain: { value: 2.15 },
   };
   const cometHaloUniforms = {
     uCometHead: { value: 0.0 },
     uCometTail: { value: 0.0 },
     uFadeOut: { value: 0.0 },
     uColor: { value: new THREE.Color(theme.garlandHalo) },
-    uOpacity: { value: 0.42 },
-    uFalloffPow: { value: 2.0 },
+    uOpacity: { value: 0.46 },
+    uFalloffPow: { value: 2.1 },
+    uHdrGain: { value: 1.25 },
   };
 
   const cometCoreMat = new THREE.ShaderMaterial({
@@ -461,13 +448,10 @@ export function createSpiralGarland(treeConfig = TREE_CONFIG, theme) {
   function update(time, spiralProgress, cometState = null, dpr = Math.min(window.devicePixelRatio || 1, 2)) {
     coreUniforms.uTime.value = time;
     coreUniforms.uProgress.value = spiralProgress;
-
     haloUniforms.uTime.value = time;
     haloUniforms.uProgress.value = spiralProgress;
-
     bleedUniforms.uTime.value = time;
     bleedUniforms.uProgress.value = spiralProgress;
-
     beadUniforms.uTime.value = time;
     beadUniforms.uProgress.value = spiralProgress;
     beadUniforms.uPixelRatio.value = dpr;

@@ -1,27 +1,23 @@
 /**
  * js/tree/BranchGeometry.js
- * Builds:
+ * Upgraded Cinema-HDR Branch & Highlight Layers:
  *   - Layer 1: Merged 3D Branch Geometry (Trunk + Primary + Secondary + Tertiary Twigs)
- *              with custom GPU progressive growth shader, frosted silver bark lighting,
- *              and optional hierarchy color-coding for skeleton inspection.
- *   - Layer 4: Branch Highlights (Restrained outer frosted tip filaments & micro-glints).
+ *              with luminous inner starlight core scatter (eliminates stark dark center pole)
+ *              and frosted glacial-silver Fresnel sheen.
+ *   - Layer 4: HDR Branch Highlights (crisp crystalline frost filaments + HDR diamond micro-glints
+ *              calibrated to trigger subtle selective UnrealBloom without blurring twigs).
  */
 
 import * as THREE from 'three';
 
 const TWO_PI = Math.PI * 2;
-
 const RADIAL_SEGMENTS_BY_LEVEL = [12, 6, 5, 4];
 
-/**
- * Merges all procedural 3D branch tubes into a single indexed BufferGeometry.
- */
 function buildMergedBranchGeometry(branches, treeHeight) {
   let totalVertices = 0;
   let totalIndices = 0;
 
-  for (let i = 0; i < branches.length; i++) {
-    const br = branches[i];
+  for (let i = 0; i < branches.length; i++) {    const br = branches[i];
     const radialSegs = RADIAL_SEGMENTS_BY_LEVEL[br.level] || 4;
     const rings = br.points.length;
     totalVertices += rings * (radialSegs + 1);
@@ -62,7 +58,6 @@ function buildMergedBranchGeometry(branches, treeHeight) {
         const cosT = Math.cos(theta);
         const sinT = Math.sin(theta);
 
-        // Subtle organic bark fluting on trunk & primary boughs
         let barkMod = 1.0;
         if (br.level === 0) {
           barkMod = 1.0 + 0.065 * Math.sin(theta * 5.0 + u * 22.0) + 0.035 * Math.cos(theta * 3.0 - u * 14.0);
@@ -77,14 +72,10 @@ function buildMergedBranchGeometry(branches, treeHeight) {
           .addScaledVector(frame.b, sinT)
           .normalize();
 
-        const vx = p.x + ringNormal.x * rad;
-        const vy = p.y + ringNormal.y * rad;
-        const vz = p.z + ringNormal.z * rad;
-
         const v3 = vOffset * 3;
-        positions[v3] = vx;
-        positions[v3 + 1] = vy;
-        positions[v3 + 2] = vz;
+        positions[v3] = p.x + ringNormal.x * rad;
+        positions[v3 + 1] = p.y + ringNormal.y * rad;
+        positions[v3 + 2] = p.z + ringNormal.z * rad;
 
         normals[v3] = ringNormal.x;
         normals[v3 + 1] = ringNormal.y;
@@ -178,15 +169,12 @@ const BRANCH_VERTEX_SHADER = /* glsl */ `
     vec3 radialOffset = position - aSpinePos;
 
     if (eased <= 0.001) {
-      // Collapse completely before growth starts so zero pixels rasterize
       pos = aParentBase;
     } else {
-      // Taper advancing tip smoothly as branch grows out
       float tipTaper = smoothstep(eased + 0.015, max(0.0, eased - 0.14), aBranchU);
       float baseExpand = smoothstep(0.0, 0.22, eased);
       float radScale = baseExpand * tipTaper;
 
-      // Subtle living winter breeze sway on outer secondary & twig tips
       float swayStrength = aBranchMeta.x * aBranchMeta.z * aBranchU * 0.0085;
       float phase = uTime * 1.25 + aBranchMeta.w * 6.28318 + aSpinePos.y * 0.65;
       vec3 sway = vec3(sin(phase), 0.35 * cos(phase * 1.3), cos(phase * 0.9)) * swayStrength;
@@ -224,16 +212,15 @@ const BRANCH_FRAGMENT_SHADER = /* glsl */ `
     vec3 N = normalize(vNormalWorld);
     vec3 V = normalize(cameraPosition - vWorldPos);
 
-    // Key moonlight from upper front-right + cool aurora rim from upper back-left
     vec3 keyDir = normalize(vec3(0.45, 0.72, 0.55));
     vec3 rimDir = normalize(vec3(-0.65, 0.52, -0.55));
 
     float ndlKey = max(dot(N, keyDir), 0.0);
     float ndlRim = max(dot(N, rimDir), 0.0);
     float hemi = 0.5 + 0.5 * N.y;
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.6);
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.3);
 
-    float level = vMeta.x;      // 0 trunk, 1 primary, 2 secondary, 3 twig
+    float level = vMeta.x;
     float hNorm = vMeta.y;
     float radial = vMeta.z;
     float seed = vMeta.w;
@@ -241,7 +228,6 @@ const BRANCH_FRAGMENT_SHADER = /* glsl */ `
     vec3 col;
 
     if (uDebugMode > 0.5) {
-      // Clear architectural hierarchy visualization for tree-model-test.html
       vec3 cTrunk = vec3(0.76, 0.79, 0.86);
       vec3 cPrim  = vec3(0.30, 0.68, 0.98);
       vec3 cSec   = vec3(0.28, 0.92, 0.82);
@@ -254,29 +240,29 @@ const BRANCH_FRAGMENT_SHADER = /* glsl */ `
 
       col = baseDebug * (0.36 + 0.68 * ndlKey + 0.20 * hemi) + vec3(0.22) * fresnel;
     } else {
-      // Frosted silver-ice spruce bark material
+      // Luminous frosted silver-crystal trunk & boughs (no harsh black pole!)
       float barkRipple = 0.5 + 0.5 * sin(vBranchU * 48.0 + seed * 31.4 + vWorldPos.y * 9.0);
-      vec3 trunkCol = mix(uTrunkDark, uTrunkLight, 0.35 + 0.45 * barkRipple + 0.20 * hNorm);
-      vec3 branchCol = mix(uBranchBase, uBranchFrost, clamp(level * 0.26 + vBranchU * 0.32 + radial * 0.25, 0.0, 1.0));
+      vec3 trunkCol = mix(uTrunkLight * 0.72, uBranchFrost * 0.86, 0.32 + 0.36 * barkRipple + 0.26 * hNorm);
+      vec3 branchCol = mix(uBranchBase * 0.92, uBranchFrost, clamp(level * 0.28 + vBranchU * 0.34 + radial * 0.22, 0.0, 1.0));
       vec3 baseAlbedo = level < 0.5 ? trunkCol : branchCol;
 
-      // Interior depth AO so deep crown trunk/inner boughs provide crisp sculptural contrast
-      float depthAO = mix(0.46, 1.0, clamp(radial * 0.72 + hNorm * 0.22 + level * 0.14, 0.0, 1.0));
+      // Soft crystalline depth shading with radiant inner starlight core scatter
+      float depthShade = mix(0.56, 1.02, clamp(radial * 0.62 + hNorm * 0.24 + level * 0.14, 0.0, 1.0));
+      float innerCoreScatter = (1.0 - radial) * (0.28 + 0.22 * hNorm);
 
-      // Subtle snow/frost accumulation on upward-facing upper surfaces
-      float frostTop = smoothstep(0.15, 0.85, N.y) * (0.28 + 0.48 * clamp(level / 3.0, 0.0, 1.0));
+      float frostTop = smoothstep(0.10, 0.82, N.y) * (0.32 + 0.50 * clamp(level / 3.0, 0.0, 1.0));
       vec3 frostedAlbedo = mix(baseAlbedo, uBranchFrost, frostTop);
 
-      // Specular ice sheen
       vec3 H = normalize(keyDir + V);
-      float spec = pow(max(dot(N, H), 0.0), 28.0) * (0.22 + 0.32 * radial);
+      float spec = pow(max(dot(N, H), 0.0), 30.0) * (0.26 + 0.42 * radial);
 
-      // Gentle glowing tip bud while actively growing
-      float tipGlow = smoothstep(0.14, 0.0, vEased - vBranchU) * (1.0 - smoothstep(0.95, 1.0, vEased));
+      // Luminous HDR growing bud flare during tree assembly animation
+      float tipGlow = smoothstep(0.15, 0.0, vEased - vBranchU) * (1.0 - smoothstep(0.94, 1.0, vEased));
 
-      col = frostedAlbedo * depthAO * (0.30 + 0.68 * ndlKey + 0.24 * hemi);
-      col += uAuroraAccent * ndlRim * 0.22 * depthAO;
-      col += uBranchFrost * (fresnel * 0.36 + spec + tipGlow * 0.48);
+      col = frostedAlbedo * depthShade * (0.28 + 0.58 * ndlKey + 0.24 * hemi);
+      col += mix(uAuroraAccent, uBranchFrost, 0.62) * innerCoreScatter * 0.52;
+      col += uAuroraAccent * ndlRim * 0.22 * depthShade;
+      col += uBranchFrost * (fresnel * 0.44 + spec + tipGlow * 1.15);
     }
 
     gl_FragColor = vec4(col, 1.0);
@@ -284,11 +270,11 @@ const BRANCH_FRAGMENT_SHADER = /* glsl */ `
 `;
 
 // -----------------------------------------------------------------------------
-// LAYER 4: BRANCH FROST TIP HIGHLIGHTS (Filaments + Specular Ice Micro-Glints)
+// LAYER 4: HDR BRANCH FROST HIGHLIGHTS (Filaments + Diamond Ice Glints)
 // -----------------------------------------------------------------------------
 const FROST_LINE_VERTEX = /* glsl */ `
   attribute vec2 aGrowthRange;
-  attribute vec2 aLineMeta; // x = branchU, y = seed
+  attribute vec2 aLineMeta;
 
   uniform float uTime;
   uniform float uGrowth;
@@ -302,10 +288,10 @@ const FROST_LINE_VERTEX = /* glsl */ `
     float eased = 1.0 - pow(1.0 - rawGrow, 3.0);
 
     float visible = smoothstep(aLineMeta.x - 0.05, aLineMeta.x + 0.08, eased);
-    vAlpha = visible * (0.28 + 0.72 * aLineMeta.x);
+    vAlpha = visible * (0.24 + 0.76 * aLineMeta.x);
 
     float wave = 0.5 + 0.5 * sin(aLineMeta.y * 6.28318 + uTime * 1.65);
-    vShimmer = 0.65 + 0.35 * pow(wave, 3.0);
+    vShimmer = 0.65 + 0.45 * pow(wave, 3.0);
 
     vec3 pos = position;
     float phase = uTime * 1.25 + aLineMeta.y * 6.28318 + position.y * 0.65;
@@ -324,13 +310,14 @@ const FROST_LINE_FRAGMENT = /* glsl */ `
 
   void main() {
     if (vAlpha <= 0.01) discard;
-    gl_FragColor = vec4(uHighlightColor * vShimmer, vAlpha * uOpacity);
+    // Calibrated HDR push on twig crest tips for delicate outer silhouette bloom
+    gl_FragColor = vec4(uHighlightColor * (1.28 * vShimmer), vAlpha * uOpacity);
   }
 `;
 
 const GLINT_VERTEX = /* glsl */ `
   attribute vec2 aGrowthRange;
-  attribute vec4 aGlintMeta; // x = branchU, y = size, z = seed, w = hNorm
+  attribute vec4 aGlintMeta;
 
   uniform float uTime;
   uniform float uGrowth;
@@ -338,23 +325,24 @@ const GLINT_VERTEX = /* glsl */ `
 
   varying float vAlpha;
   varying float vSpark;
+  varying float vSeed;
 
   void main() {
     float span = max(0.0001, aGrowthRange.y - aGrowthRange.x);
     float rawGrow = clamp((uGrowth - aGrowthRange.x) / span, 0.0, 1.0);
     float eased = 1.0 - pow(1.0 - rawGrow, 3.0);
 
-    // Restrained crystalline micro-twinkle
-    float wave = 0.5 + 0.5 * sin(aGlintMeta.z * 6.28318 + uTime * (1.2 + aGlintMeta.z * 1.9));
-    float spark = 0.18 + 0.82 * pow(wave, 6.0);
+    float wave = 0.5 + 0.5 * sin(aGlintMeta.z * 6.28318 + uTime * (1.35 + aGlintMeta.z * 2.1));
+    float spark = 0.16 + 0.84 * pow(wave, 7.0);
     vSpark = spark;
-    vAlpha = eased * (0.25 + 0.75 * aGlintMeta.x) * spark;
+    vSeed = aGlintMeta.z;
+    vAlpha = eased * (0.28 + 0.72 * aGlintMeta.x) * spark;
 
     vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mvPos;
 
-    float size = aGlintMeta.y * (0.65 + 0.75 * spark) * uPixelRatio * (18.5 / max(1.0, -mvPos.z));
-    gl_PointSize = clamp(size * step(0.01, eased), 0.0, 9.0 * uPixelRatio);
+    float size = aGlintMeta.y * (0.85 + 1.15 * spark) * uPixelRatio * (22.0 / max(1.0, -mvPos.z));
+    gl_PointSize = clamp(size * step(0.01, eased), 0.0, 12.0 * uPixelRatio);
   }
 `;
 
@@ -364,6 +352,7 @@ const GLINT_FRAGMENT = /* glsl */ `
 
   varying float vAlpha;
   varying float vSpark;
+  varying float vSeed;
 
   void main() {
     if (vAlpha <= 0.01) discard;
@@ -371,19 +360,19 @@ const GLINT_FRAGMENT = /* glsl */ `
     float d = length(p) * 2.0;
     if (d > 1.0) discard;
 
-    // Crisp micro-diamond starlight
-    float core = exp(-d * d * 9.0);
-    float crossRay = exp(-abs(p.x) * 22.0) * exp(-abs(p.y) * 5.0) +
-                     exp(-abs(p.y) * 22.0) * exp(-abs(p.x) * 5.0);
-    float mask = core + crossRay * 0.32 * vSpark;
+    float core = exp(-d * d * 10.0);
+    float crossRay = exp(-abs(p.x) * 24.0) * exp(-abs(p.y) * 4.5) +
+                     exp(-abs(p.y) * 24.0) * exp(-abs(p.x) * 4.5);
+    float mask = core + crossRay * 0.52 * vSpark;
 
-    gl_FragColor = vec4(uHighlightColor, clamp(mask * vAlpha * uIntensity, 0.0, 0.85));
+    // Subtle diamond prism dispersion on brightest ice-crystal glints
+    vec3 prism = mix(vec3(0.86, 0.96, 1.0), vec3(1.0, 0.90, 0.98), step(0.82, vSeed) * 0.45);
+    vec3 hdrCol = uHighlightColor * prism * (1.25 + 1.35 * vSpark);
+
+    gl_FragColor = vec4(hdrCol, clamp(mask * vAlpha * uIntensity, 0.0, 0.95));
   }
 `;
 
-/**
- * Creates Layer 1 (Branch Geometry) and Layer 4 (Branch Highlights).
- */
 export function createBranchLayers(treeData, theme) {
   const { geometry, triangleCount } = buildMergedBranchGeometry(treeData.branches, treeData.config.height);
 
@@ -411,7 +400,7 @@ export function createBranchLayers(treeData, theme) {
   branchMesh.name = 'Layer1_BranchGeometry';
   branchMesh.frustumCulled = false;
 
-  // --- Layer 4A: Outer Frosted Twig Edge Filaments ---
+  // Layer 4A: Outer Frosted Twig Edge Filaments
   const lineGeo = new THREE.BufferGeometry();
   lineGeo.setAttribute('position', new THREE.BufferAttribute(treeData.highlights.segmentPositions, 3));
   lineGeo.setAttribute('aGrowthRange', new THREE.BufferAttribute(treeData.highlights.segmentGrowth, 2));
@@ -422,7 +411,7 @@ export function createBranchLayers(treeData, theme) {
     uTime: { value: 0 },
     uGrowth: { value: 1.0 },
     uHighlightColor: { value: new THREE.Color(theme.highlightColor) },
-    uOpacity: { value: 0.34 },
+    uOpacity: { value: 0.36 },
   };
 
   const lineMaterial = new THREE.ShaderMaterial({
@@ -439,7 +428,7 @@ export function createBranchLayers(treeData, theme) {
   frostLines.name = 'Layer4A_FrostFilaments';
   frostLines.frustumCulled = false;
 
-  // --- Layer 4B: Outer Tip Ice Micro-Glints ---
+  // Layer 4B: HDR Outer Tip Ice Micro-Glints
   const glintGeo = new THREE.BufferGeometry();
   glintGeo.setAttribute('position', new THREE.BufferAttribute(treeData.highlights.glintPositions, 3));
   glintGeo.setAttribute('aGrowthRange', new THREE.BufferAttribute(treeData.highlights.glintGrowth, 2));
@@ -451,7 +440,7 @@ export function createBranchLayers(treeData, theme) {
     uGrowth: { value: 1.0 },
     uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
     uHighlightColor: { value: new THREE.Color(theme.highlightColor) },
-    uIntensity: { value: 0.56 },
+    uIntensity: { value: 0.72 },
   };
 
   const glintMaterial = new THREE.ShaderMaterial({
@@ -475,10 +464,8 @@ export function createBranchLayers(treeData, theme) {
   function update(time, growthProgress, dpr = Math.min(window.devicePixelRatio || 1, 2)) {
     branchUniforms.uTime.value = time;
     branchUniforms.uGrowth.value = growthProgress;
-
     lineUniforms.uTime.value = time;
     lineUniforms.uGrowth.value = growthProgress;
-
     glintUniforms.uTime.value = time;
     glintUniforms.uGrowth.value = growthProgress;
     glintUniforms.uPixelRatio.value = dpr;
@@ -490,7 +477,6 @@ export function createBranchLayers(treeData, theme) {
     branchUniforms.uBranchBase.value.setHex(nextTheme.branchBase);
     branchUniforms.uBranchFrost.value.setHex(nextTheme.branchFrost);
     branchUniforms.uAuroraAccent.value.setHex(nextTheme.auroraAccent);
-
     lineUniforms.uHighlightColor.value.setHex(nextTheme.highlightColor);
     glintUniforms.uHighlightColor.value.setHex(nextTheme.highlightColor);
   }

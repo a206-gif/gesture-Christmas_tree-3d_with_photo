@@ -1,35 +1,24 @@
 /**
  * js/tree/NeedleInstancing.js
- * Layer 2: Instanced 3D Spruce Needle Geometry.
+ * Upgraded Layer 2: Translucent Crystalline Ice-Frost 3D Spruce Needles.
  *
- * Each instance is a genuine 3-needle miniature 3D spruce tuft composed of three
- * physically distinct, sharp-pointed triangular-prism needles radiating in 3D space.
- * No billboard cards, no plastic planes, no blurry particle fog:
- *   - 42,000 instances x 3 needles = 126,000 individual 3D needles
- *   - 9 triangles per tuft = ~378,000 triangles in 1 single InstancedMesh draw call
- *   - Writes to depth buffer (depthWrite: true) so front needles genuinely occlude
- *     rear branches, rear stardust, and the back half of the spiral garland.
+ * Keeps all 126,000 physical 3D needles razor-sharp under HDR UnrealBloom while adding:
+ *   - Wrapped internal starlight subsurface translucency (removes "matte gray CG" look!) *   - Delicate prismatic diamond micro-sparkles along sharp ice needle facets
+ *   - Calibrated HDR specular peaks (> 1.15) ONLY on glistening ice tips so outer boughs
+ *     glow like spun crystal without ever losing individual needle geometry clarity.
  */
 
 import * as THREE from 'three';
 
-/**
- * Builds a single 3-needle 3D faceted spruce tuft BufferGeometry.
- * Local +Y is the primary outward growth direction of the tuft.
- */
 function buildSpruceNeedleTuftGeometry() {
-  // Three asymmetric 3D needles fanning from origin (0,0,0) to sharp pointed tips
   const needleSpecs = [
-    // Primary forward-outward needle
-    { tip: new THREE.Vector3(0.08, 1.00, 0.11), baseRadius: 0.068, roll: 0.20 },
-    // Right-flanking upper needle
-    { tip: new THREE.Vector3(0.42, 0.85, -0.22), baseRadius: 0.060, roll: 1.35 },
-    // Left-flanking lower needle
-    { tip: new THREE.Vector3(-0.39, 0.76, -0.24), baseRadius: 0.056, roll: 2.55 },
+    { tip: new THREE.Vector3(0.08, 1.00, 0.11), baseRadius: 0.066, roll: 0.20 },
+    { tip: new THREE.Vector3(0.42, 0.85, -0.22), baseRadius: 0.058, roll: 1.35 },
+    { tip: new THREE.Vector3(-0.39, 0.76, -0.24), baseRadius: 0.054, roll: 2.55 },
   ];
 
   const trisPerNeedle = 3;
-  const totalVerts = needleSpecs.length * trisPerNeedle * 3; // 27 vertices, 9 triangles
+  const totalVerts = needleSpecs.length * trisPerNeedle * 3;
   const positions = new Float32Array(totalVerts * 3);
   const normals = new Float32Array(totalVerts * 3);
   const tipFactors = new Float32Array(totalVerts);
@@ -52,17 +41,18 @@ function buildSpruceNeedleTuftGeometry() {
     uVec.crossVectors(axis, ref).normalize();
     vVec.crossVectors(axis, uVec).normalize();
 
-    // 3 base vertices forming a crisp 3D triangular needle cross-section
     const ring = [];
     for (let k = 0; k < 3; k++) {
       const ang = roll + (k / 3) * Math.PI * 2;
-      const vx = (uVec.x * Math.cos(ang) + vVec.x * Math.sin(ang)) * baseRadius;
-      const vy = (uVec.y * Math.cos(ang) + vVec.y * Math.sin(ang)) * baseRadius;
-      const vz = (uVec.z * Math.cos(ang) + vVec.z * Math.sin(ang)) * baseRadius;
-      ring.push(new THREE.Vector3(vx, vy, vz));
+      ring.push(
+        new THREE.Vector3(
+          (uVec.x * Math.cos(ang) + vVec.x * Math.sin(ang)) * baseRadius,
+          (uVec.y * Math.cos(ang) + vVec.y * Math.sin(ang)) * baseRadius,
+          (uVec.z * Math.cos(ang) + vVec.z * Math.sin(ang)) * baseRadius
+        )
+      );
     }
 
-    // 3 sharp crystalline side facets converging cleanly to the needle point
     for (let k = 0; k < 3; k++) {
       const a = ring[k];
       const b = ring[(k + 1) % 3];
@@ -72,7 +62,6 @@ function buildSpruceNeedleTuftGeometry() {
       e2.subVectors(c, a);
       faceN.crossVectors(e1, e2).normalize();
 
-      // Ensure outward normal points away from needle center axis
       const midX = (a.x + b.x) * 0.5;
       const midY = (a.y + b.y) * 0.5;
       const midZ = (a.z + b.z) * 0.5;
@@ -129,10 +118,8 @@ const NEEDLE_VERTEX_SHADER = /* glsl */ `
     vNeedleTip = aNeedleTip;
     vMeta = aNeedleMeta;
 
-    // Scale tuft smoothly out from its twig socket; zero-area collapse before growth
     vec3 localPos = position * eased;
 
-    // Subtle organic needle tip flutter when breeze blows
     float flutter = aNeedleTip * aNeedleMeta.y * 0.032 * eased;
     float phase = uTime * 1.65 + aNeedleMeta.w * 6.28318 + aNeedleMeta.x * 7.5;
     localPos.x += sin(phase) * flutter;
@@ -171,52 +158,65 @@ const NEEDLE_FRAGMENT_SHADER = /* glsl */ `
     if (!gl_FrontFacing) N = -N;
     vec3 V = normalize(cameraPosition - vWorldPos);
 
-    // Dual-light studio/polar night shading for crisp 3D needle readability
+    // Key moonlight + upper sky fill + aurora backlight
     vec3 keyDir = normalize(vec3(0.42, 0.74, 0.56));
     vec3 fillDir = normalize(vec3(-0.62, 0.45, 0.32));
     vec3 rimDir = normalize(vec3(-0.35, 0.58, -0.74));
 
-    float ndlKey = max(dot(N, keyDir), 0.0);
+    // Wrapped diffuse lighting for translucent frosted ice crystals (softer, less plastic)
+    float ndlKey = clamp((dot(N, keyDir) + 0.35) / 1.35, 0.0, 1.0);
     float ndlFill = max(dot(N, fillDir), 0.0);
     float ndlRim = max(dot(N, rimDir), 0.0);
     float hemi = 0.5 + 0.5 * N.y;
 
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.3);
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.1);
 
     float hNorm = vMeta.x;
     float radial = vMeta.y;
     float clusterTip = vMeta.z;
     float seed = vMeta.w;
 
-    // Color progression from deep interior frosted silver-blue to diamond-white needle tips
-    vec3 baseToMid = mix(uNeedleCore, uNeedleMid, clamp(radial * 0.72 + vNeedleTip * 0.48, 0.0, 1.0));
-    float frostMask = clamp(vNeedleTip * 0.68 + clusterTip * 0.34 + smoothstep(0.25, 0.9, N.y) * 0.22, 0.0, 1.0);
-    vec3 albedo = mix(baseToMid, uNeedleTip, frostMask * 0.82);
+    // Internal celestial starlight radiating outward from central tree axis through needles!
+    vec3 fromAxis = normalize(vec3(vWorldPos.x, 0.08, vWorldPos.z) + vec3(0.0001));
+    float backScatter = pow(max(dot(V, -fromAxis), 0.0), 2.2) * (1.0 - radial * 0.65);
+    float innerWarmth = exp(-radial * 2.15) * (0.48 + 0.35 * sin(hNorm * 14.0 + seed * 6.28));
 
-    // Volumetric canopy ambient occlusion: inner crown darker, outer bough sprays luminous
-    float canopyAO = mix(0.40, 1.04, clamp(radial * 0.78 + hNorm * 0.18 + vNeedleTip * 0.16, 0.0, 1.0));
+    // Color progression: deep sapphire-ice shadow -> silvery glacier -> diamond frost tips
+    vec3 baseToMid = mix(uNeedleCore, uNeedleMid, clamp(radial * 0.62 + vNeedleTip * 0.52, 0.0, 1.0));
+    float frostMask = clamp(vNeedleTip * 0.72 + clusterTip * 0.32 + smoothstep(0.20, 0.88, N.y) * 0.24, 0.0, 1.0);
+    vec3 albedo = mix(baseToMid, uNeedleTip, frostMask * 0.85);
 
-    // Ice-crystal facet specular reflection + delicate crystalline micro-glint
+    // Rich sculptural depth contrast (outer sprays crisp & luminous, inner recesses deep sapphire-silver)
+    float canopyAO = mix(0.34, 0.94, clamp(radial * 0.74 + hNorm * 0.16 + vNeedleTip * 0.18, 0.0, 1.0));
+
+    // Sharp crystalline facet specular + selective HDR diamond micro-sparkle (triggers pinpoint bloom!)
     vec3 H = normalize(keyDir + V);
-    float spec = pow(max(dot(N, H), 0.0), 36.0) * (0.30 + 0.55 * vNeedleTip);
-    float glintWave = 0.5 + 0.5 * sin(seed * 41.0 + uTime * 2.1 + vWorldPos.x * 2.3);
-    float iceSparkle = pow(glintWave, 10.0) * vNeedleTip * radial * 0.42;
+    float spec = pow(max(dot(N, H), 0.0), 42.0) * (0.35 + 0.78 * vNeedleTip);
 
-    // Soft bloom flash right as needle emerges during animation
-    float birthPulse = smoothstep(0.0, 0.45, vEased) * (1.0 - smoothstep(0.65, 1.0, vEased)) * 0.35;
+    float glintPhase = seed * 57.0 + uTime * (1.6 + seed * 1.4) + dot(vWorldPos, vec3(1.9, 2.3, 1.7));
+    float glintWave = 0.5 + 0.5 * sin(glintPhase);
+    float iceSparkle = pow(glintWave, 14.0) * vNeedleTip * (0.65 + 0.65 * radial);
 
-    vec3 col = albedo * canopyAO * (0.28 + 0.64 * ndlKey + 0.24 * ndlFill + 0.22 * hemi);
+    // Subtle iridescent crystal prism tint on rare high-angle glints (glacier cyan / soft ice-violet)
+    vec3 prismTint = mix(uNeedleTip, mix(vec3(0.75, 0.96, 1.0), vec3(0.98, 0.86, 1.0), fract(seed * 9.3)), 0.38);
+
+    // Soft HDR glow pulse while needles unfurl during animation
+    float birthPulse = smoothstep(0.0, 0.45, vEased) * (1.0 - smoothstep(0.65, 1.0, vEased)) * 0.85;
+
+    // Keep base needle body under bloom threshold (< 0.72) so every needle stays 4K razor-sharp!
+    vec3 col = albedo * canopyAO * (0.20 + 0.54 * ndlKey + 0.18 * ndlFill + 0.16 * hemi);
+    // Translucent internal starlight core glow
+    col += mix(uAuroraAccent, uNeedleTip, 0.68) * (innerWarmth * 0.36 + backScatter * 0.26);
     col += uAuroraAccent * ndlRim * 0.18 * canopyAO;
-    col += uNeedleRim * fresnel * (0.34 + 0.24 * vNeedleTip);
-    col += uNeedleTip * (spec + iceSparkle + birthPulse);
+    // Silky icy Fresnel edge
+    col += uNeedleRim * fresnel * (0.36 + 0.34 * vNeedleTip);
+    // Selective HDR sparkle peaks (> 1.1) that catch creamy UnrealBloom!
+    col += prismTint * (spec * 0.95 + iceSparkle * 1.85 + birthPulse);
 
     gl_FragColor = vec4(col, 1.0);
   }
 `;
 
-/**
- * Creates Layer 2: Instanced 3D Needle Mesh.
- */
 export function createNeedleLayer(treeData, theme) {
   const baseGeo = buildSpruceNeedleTuftGeometry();
   const count = treeData.needles.count;
@@ -251,6 +251,7 @@ export function createNeedleLayer(treeData, theme) {
 
   const trisPerTuft = 9;
   const physicalNeedleCount = count * treeData.config.needlesPerTuft;
+
   function update(time, growthProgress) {
     uniforms.uTime.value = time;
     uniforms.uGrowth.value = growthProgress;

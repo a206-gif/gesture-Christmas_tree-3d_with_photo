@@ -1,12 +1,11 @@
 /**
  * js/tree/TreeOrnaments.js
- * Builds all decorative 3D elements anchored faithfully to the procedural spruce:
- *   1. Sculpted 3D faceted 5-pointed crystalline Hero / Topper Star + 8-ray optical starburst
- *      using starlight(angle, time) = pulse * abs(cos(4 * angle))^12
- *   2. Trailing ember stardust during the 0-2.45s opening star flight
- *   3. Delicate 3D golden wireframe bells (merged LineSegments, anchored to outer boughs)
- *   4. Intricate 6-pointed 3D crystalline snowflakes (merged LineSegments)
- *   5. Glossy miniature baubles with metallic hanging caps (InstancedMesh)
+ * Cinema-HDR Upgrade for Hero Topper Star, Diffraction Rays, Bells, Snowflakes & Baubles:
+ *   - Completely eliminates any visible circular quad clip edge around the topper star!
+ *   - Wide 9.2 x 9.2 optical starburst with razor-sharp, long HDR 8-point diffraction spikes
+ *     + delicate horizontal anamorphic cyan-silver cinema flare
+ *   - Luminous HDR champagne-gold 3D filigree wireframe bells & glowing crystal snowflakes
+ *   - Jewel-toned glossy miniature baubles with HDR specular pinpoint highlights
  */
 
 import * as THREE from 'three';
@@ -14,15 +13,10 @@ import { getCometPoint } from './SpiralGarland.js';
 
 const TWO_PI = Math.PI * 2;
 
-function smoothstep(edge0, edge1, x) {
-  const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-5, edge1 - edge0)));
-  return t * t * (3 - 2 * t);
-}
-
 // -----------------------------------------------------------------------------
 // 1. SCULPTED 3D FACETED 5-POINTED CRYSTALLINE STAR
 // -----------------------------------------------------------------------------
-function buildFacetedStarGeometry(outerR = 0.62, innerR = 0.25, depth = 0.22) {
+function buildFacetedStarGeometry(outerR = 0.60, innerR = 0.24, depth = 0.22) {
   const ring = [];
   for (let i = 0; i < 10; i++) {
     const r = i % 2 === 0 ? outerR : innerR;
@@ -94,21 +88,22 @@ const CRYSTAL_STAR_FRAGMENT = /* glsl */ `
 
     float ndl = max(dot(N, keyDir), 0.0);
     float ndf = max(dot(N, fillDir), 0.0);
-    float spec = pow(max(dot(N, H), 0.0), 42.0);
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.0);
+    float spec = pow(max(dot(N, H), 0.0), 48.0);
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 1.8);
 
-    // Subtle facet variation giving genuine beveled diamond-crystal look
-    float facetShade = 0.52 + 0.44 * ndl + 0.24 * ndf;
-    float centerGlow = exp(-length(vLocalPos.xy) * 2.2) * 0.38;
+    // Distinct crisp bevel shading across the 10 front crystal facets + HDR peak edge glint
+    float facetShade = 0.48 + 0.52 * ndl + 0.24 * ndf;
+    float centerGlow = exp(-length(vLocalPos.xy) * 2.8) * 0.65;
     float pulse = 0.90 + 0.10 * cos(uTime * 1.4);
 
-    vec3 col = mix(uStarGlow, uStarColor, 0.52 + 0.48 * ndl) * facetShade;
-    col += uStarColor * (spec * 0.95 + fresnel * 0.45 + centerGlow) * pulse;
+    vec3 col = mix(uStarGlow * 0.85, uStarColor * 1.25, 0.45 + 0.55 * ndl) * facetShade;
+    col += uStarColor * (spec * 1.65 + fresnel * 0.72 + centerGlow) * pulse;
 
     gl_FragColor = vec4(col, 1.0);
   }
 `;
 
+// Seamless wide optical 8-ray starburst + delicate horizontal anamorphic lens flare (ZERO edge clip!)
 const STARBURST_VERTEX = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -129,23 +124,37 @@ const STARBURST_FRAGMENT = /* glsl */ `
     if (uIntensity <= 0.005) discard;
     vec2 p = (vUv - 0.5) * 2.0;
     float r = length(p);
-    if (r > 1.0) discard;
+    if (r >= 1.0) discard;
+
+    // Smooth radial edge taper guarantees absolute 0.0 well before plane border (zero circle artifact!)
+    float edgeWindow = 1.0 - smoothstep(0.45, 0.98, r);
+    edgeWindow *= edgeWindow;
 
     float angle = atan(p.y, p.x);
+    float pulse = 0.88 + 0.12 * cos(uTime * 1.55);
 
-    // Exact poetic formula from original visual code:
-    // pulse = 0.86 + 0.14 * cos(time); rays = abs(cos(4 * angle)); starlight = pulse * rays^12
-    float pulse = 0.86 + 0.14 * cos(uTime * 1.6);
-    float cardinalRays = pow(abs(cos(2.0 * angle)), 26.0) * exp(-r * 2.65);
-    float diagRays = pow(abs(cos(4.0 * angle)), 16.0) * exp(-r * 3.85);
-    float softBloom = exp(-r * r * 14.0);
-    float innerHalo = exp(-r * r * 4.6) * 0.38;
+    // Razor-sharp, slender, long horizontal & vertical optical diffraction spikes
+    float spikeH = exp(-abs(p.y) * 58.0) * exp(-abs(p.x) * 2.25);
+    float spikeV = exp(-abs(p.x) * 58.0) * exp(-abs(p.y) * 2.65);
 
-    float strength = pulse * (cardinalRays * 0.95 + diagRays * 0.58 + softBloom * 0.92 + innerHalo);
-    vec3 col = mix(uStarGlow, uStarColor, clamp(softBloom + cardinalRays * 0.7, 0.0, 1.0));
-    float alpha = clamp(strength * uIntensity, 0.0, 0.96);
+    // Fine 45-degree secondary diffraction diagonals
+    float d1 = abs(p.x + p.y) * 0.7071;
+    float d2 = abs(p.x - p.y) * 0.7071;
+    float diagSpikes = (exp(-d1 * 56.0) + exp(-d2 * 56.0)) * exp(-r * 3.85) * 0.52;
 
-    gl_FragColor = vec4(col * (1.0 + 0.35 * softBloom), alpha);
+    // Delicate wide horizontal anamorphic ice-blue cinema lens flare
+    float anamorphic = exp(-abs(p.y) * 26.0) * exp(-abs(p.x) * 1.85) * 0.24;
+
+    // Tight radiant HDR diamond heart + smooth seamless exponential aura
+    float coreHot = exp(-r * r * 68.0) * 1.45;
+    float softAura = exp(-r * 6.5) * 0.45;
+
+    float spikes = (spikeH * 1.15 + spikeV * 1.0 + diagSpikes);
+    vec3 col = uStarColor * (coreHot + spikes * 1.55)
+             + uStarGlow * (softAura * 1.25 + anamorphic * 1.35 + spikes * 0.35);
+
+    float totalEnergy = (coreHot + spikes + softAura + anamorphic) * pulse * edgeWindow * uIntensity;
+    gl_FragColor = vec4(col * pulse * edgeWindow * uIntensity, clamp(totalEnergy, 0.0, 0.96));
   }
 `;
 
@@ -153,7 +162,7 @@ const STARBURST_FRAGMENT = /* glsl */ `
 // 2. OPENING COMET EMBER SPARKS (0 - 3.6s)
 // -----------------------------------------------------------------------------
 const EMBER_VERTEX = /* glsl */ `
-  attribute vec4 aEmberData; // x = curveU, y = driftAngle, z = speed, w = seed
+  attribute vec4 aEmberData;
 
   uniform float uTime;
   uniform float uCometHead;
@@ -167,8 +176,6 @@ const EMBER_VERTEX = /* glsl */ `
     float age = max(0.0, (uCometHead - curveU) * 2.6);
     float active = step(curveU, uCometHead) * uFadeOut;
 
-    // Exact poetic ember equation:
-    // reach = 1 - exp(-1.6 * age); x = speed * cos(angle) * reach; y = speed * sin(angle) * reach - gravity * age^2
     float reach = 1.0 - exp(-1.6 * age);
     float ang = aEmberData.y;
     float spd = aEmberData.z;
@@ -185,8 +192,8 @@ const EMBER_VERTEX = /* glsl */ `
     float twinkle = 0.45 + 0.55 * sin(uTime * 5.0 + aEmberData.w * 25.0);
     vAlpha = active * lifeFade * twinkle;
 
-    float sz = (1.4 + 2.2 * aEmberData.w) * (24.0 / max(1.5, -mvPos.z)) * uPixelRatio * lifeFade;
-    gl_PointSize = clamp(sz * step(0.01, vAlpha), 0.0, 10.0 * uPixelRatio);
+    float sz = (1.6 + 2.6 * aEmberData.w) * (26.0 / max(1.5, -mvPos.z)) * uPixelRatio * lifeFade;
+    gl_PointSize = clamp(sz * step(0.01, vAlpha), 0.0, 12.0 * uPixelRatio);
   }
 `;
 
@@ -199,12 +206,12 @@ const EMBER_FRAGMENT = /* glsl */ `
     float d = length(gl_PointCoord - 0.5) * 2.0;
     if (d > 1.0) discard;
     float g = exp(-d * d * 7.5);
-    gl_FragColor = vec4(uColor, clamp(g * vAlpha * 0.85, 0.0, 0.9));
+    gl_FragColor = vec4(uColor * 1.85, clamp(g * vAlpha * 0.90, 0.0, 0.95));
   }
 `;
 
 // -----------------------------------------------------------------------------
-// 3. WIREFRAME 3D GOLDEN BELLS & 6-POINTED CRYSTALLINE SNOWFLAKES
+// 3. LUMINOUS HDR WIREFRAME 3D GOLDEN BELLS & 6-POINTED CRYSTAL SNOWFLAKES
 // -----------------------------------------------------------------------------
 function buildWireframeBellTemplate() {
   const segs = [];
@@ -218,7 +225,6 @@ function buildWireframeBellTemplate() {
   ];
   const ribs = 8;
 
-  // Vertical curved meridian ribs
   for (let i = 0; i < ribs; i++) {
     const ang = (i / ribs) * TWO_PI;
     const c = Math.cos(ang);
@@ -233,7 +239,6 @@ function buildWireframeBellTemplate() {
     }
   }
 
-  // Horizontal decorative rings (crown, waist, flared scalloped rim)
   const ringIndices = [1, 3, 5];
   const ringSteps = 16;
   for (let rIdx = 0; rIdx < ringIndices.length; rIdx++) {
@@ -251,7 +256,6 @@ function buildWireframeBellTemplate() {
     }
   }
 
-  // Top hanging eyelet loop
   const loopSteps = 8;
   for (let i = 0; i < loopSteps; i++) {
     const a0 = (i / loopSteps) * TWO_PI;
@@ -262,7 +266,6 @@ function buildWireframeBellTemplate() {
     );
   }
 
-  // Clapper stem & bottom diamond clapper
   segs.push(new THREE.Vector3(0, 0.18, 0), new THREE.Vector3(0, -0.225, 0));
   const clapperR = 0.034;
   for (let i = 0; i < 6; i++) {
@@ -286,10 +289,8 @@ function buildSnowflakeTemplate(radius = 0.24) {
     const dx = Math.cos(ang);
     const dy = Math.sin(ang);
 
-    // Main crystal spoke
     segs.push(new THREE.Vector3(0, 0, 0), new THREE.Vector3(dx * radius, dy * radius, 0));
 
-    // Inner & outer dendritic chevron branches at +/- 60 deg
     const branchPairs = [
       { dist: radius * 0.44, len: radius * 0.28 },
       { dist: radius * 0.72, len: radius * 0.21 },
@@ -307,7 +308,6 @@ function buildSnowflakeTemplate(radius = 0.24) {
       }
     }
 
-    // Inner crystalline hexagon ring
     const nextAng = ((i + 1) / arms) * TWO_PI;
     const hexR = radius * 0.28;
     segs.push(
@@ -378,12 +378,12 @@ const WIRE_ORNAMENT_VERTEX = /* glsl */ `
 
   varying float vAlpha;
   varying float vShimmer;
+
   void main() {
     float span = max(0.01, aAppearRange.y - aAppearRange.x);
     float raw = clamp((uSceneTime - aAppearRange.x) / span, 0.0, 1.0);
     float eased = 1.0 - pow(1.0 - raw, 3.0);
 
-    // Gentle pendulum sway around anchor pivot
     float sway = sin(uTime * (1.3 + aSeed * 0.7) + aSeed * 6.28318) * uSwayAmp;
     float cs = cos(sway);
     float sn = sin(sway);
@@ -393,7 +393,7 @@ const WIRE_ORNAMENT_VERTEX = /* glsl */ `
     vec3 worldPos = aPivot + swayed;
 
     vAlpha = eased;
-    vShimmer = 0.78 + 0.22 * sin(uTime * 2.1 + aSeed * 19.0);
+    vShimmer = 0.78 + 0.34 * sin(uTime * 2.1 + aSeed * 19.0);
 
     gl_Position = projectionMatrix * modelViewMatrix * vec4(worldPos, 1.0);
   }
@@ -402,18 +402,19 @@ const WIRE_ORNAMENT_VERTEX = /* glsl */ `
 const WIRE_ORNAMENT_FRAGMENT = /* glsl */ `
   uniform vec3 uColor;
   uniform float uOpacity;
+  uniform float uHdrGain;
 
   varying float vAlpha;
   varying float vShimmer;
 
   void main() {
     if (vAlpha <= 0.01) discard;
-    gl_FragColor = vec4(uColor * (0.95 + 0.30 * vShimmer), vAlpha * uOpacity);
+    gl_FragColor = vec4(uColor * (uHdrGain * vShimmer), vAlpha * uOpacity);
   }
 `;
 
 // -----------------------------------------------------------------------------
-// 4. GLOSSY MINIATURE CHRISTMAS BAUBLES (InstancedMesh)
+// 4. JEWEL-GLOSS MINIATURE CHRISTMAS BAUBLES (HDR Specular Pinpoints)
 // -----------------------------------------------------------------------------
 const BAUBLE_VERTEX = /* glsl */ `
   attribute vec3 aBaubleColor;
@@ -431,7 +432,6 @@ const BAUBLE_VERTEX = /* glsl */ `
   void main() {
     float span = max(0.01, aAppearRange.y - aAppearRange.x);
     float raw = clamp((uSceneTime - aAppearRange.x) / span, 0.0, 1.0);
-    // Elastic-soft pop in
     float eased = 1.0 - pow(1.0 - raw, 3.0);
 
     vAlpha = eased;
@@ -468,28 +468,25 @@ const BAUBLE_FRAGMENT = /* glsl */ `
     float ndl = max(dot(N, keyDir), 0.0);
     float ndf = max(dot(N, fillDir), 0.0);
     vec3 H = normalize(keyDir + V);
-    float specMain = pow(max(dot(N, H), 0.0), 56.0);
-    float specBroad = pow(max(dot(N, H), 0.0), 12.0) * 0.26;
-    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.5);
+    float specMain = pow(max(dot(N, H), 0.0), 64.0);
+    float specBroad = pow(max(dot(N, H), 0.0), 12.0) * 0.34;
+    float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.3);
 
-    vec3 col = vColor * (0.28 + 0.75 * ndl + 0.22 * ndf);
-    col += vec3(1.0) * (specMain * 1.15 + specBroad);
-    col += uRimColor * fresnel * 0.42;
+    vec3 col = vColor * (0.34 + 0.88 * ndl + 0.28 * ndf);
+    // Crisp HDR glass glint triggers pinpoint bloom on glossy baubles!
+    col += vec3(1.0) * (specMain * 2.35 + specBroad);
+    col += uRimColor * fresnel * 0.58;
 
     gl_FragColor = vec4(col, vAlpha);
   }
 `;
 
-/**
- * Creates the Hero/Topper Star, Opening Embers, Golden Wireframe Bells,
- * 6-Pointed Snowflakes, and Glossy Miniature Baubles.
- */
 export function createTreeOrnaments(treeData, theme) {
   const starGroup = new THREE.Group();
   starGroup.name = 'HeroTopperStar';
 
   // 1. 3D Faceted Star Mesh
-  const starGeo = buildFacetedStarGeometry(0.62, 0.25, 0.22);
+  const starGeo = buildFacetedStarGeometry(0.60, 0.24, 0.22);
   const starUniforms = {
     uStarColor: { value: new THREE.Color(theme.starColor) },
     uStarGlow: { value: new THREE.Color(theme.starGlow) },
@@ -497,8 +494,7 @@ export function createTreeOrnaments(treeData, theme) {
   };
   const starMat = new THREE.ShaderMaterial({
     uniforms: starUniforms,
-    vertexShader: CRYSTAL_STAR_VERTEX,
-    fragmentShader: CRYSTAL_STAR_FRAGMENT,
+    vertexShader: CRYSTAL_STAR_VERTEX,    fragmentShader: CRYSTAL_STAR_FRAGMENT,
     depthWrite: true,
     depthTest: true,
   });
@@ -506,8 +502,8 @@ export function createTreeOrnaments(treeData, theme) {
   starMesh.name = 'FacetedCrystalStar';
   starGroup.add(starMesh);
 
-  // 2. 8-Ray Optical Starburst Diffraction Plane (always faces camera)
-  const burstGeo = new THREE.PlaneGeometry(3.8, 3.8);
+  // 2. Wide Seamless 9.2 x 9.2 HDR 8-Ray Optical Starburst Plane (Zero circular edge artifact!)
+  const burstGeo = new THREE.PlaneGeometry(9.2, 9.2);
   const burstUniforms = {
     uTime: { value: 0 },
     uIntensity: { value: 1.0 },
@@ -527,8 +523,8 @@ export function createTreeOrnaments(treeData, theme) {
   starburstMesh.name = 'StarburstDiffraction';
   starGroup.add(starburstMesh);
 
-  // 3. Opening Comet Ember Sparks (lives in world space)
-  const emberCount = 240;
+  // 3. Opening Comet Ember Sparks
+  const emberCount = 280;
   const emberPos = new Float32Array(emberCount * 3);
   const emberData = new Float32Array(emberCount * 4);
   const tmpPt = new THREE.Vector3();
@@ -572,11 +568,11 @@ export function createTreeOrnaments(treeData, theme) {
   emberPoints.name = 'CometEmbers';
   emberPoints.frustumCulled = false;
 
-  // 4. Tree-attached Ornaments Group (rotates with treeRoot!)
+  // 4. Tree-attached Ornaments Group
   const ornamentsGroup = new THREE.Group();
   ornamentsGroup.name = 'TreeOrnamentsGroup';
 
-  // 4A. Golden 3D Wireframe Bells
+  // 4A. Luminous HDR Champagne-Gold 3D Wireframe Bells
   const bellTemplate = buildWireframeBellTemplate();
   const bellGeo = buildMergedWireframeOrnaments(treeData.ornamentAnchors.bells, bellTemplate, false);
   const bellUniforms = {
@@ -584,7 +580,8 @@ export function createTreeOrnaments(treeData, theme) {
     uSceneTime: { value: 14 },
     uSwayAmp: { value: 0.055 },
     uColor: { value: new THREE.Color(theme.bellColor) },
-    uOpacity: { value: 0.90 },
+    uOpacity: { value: 0.95 },
+    uHdrGain: { value: 1.85 },
   };
   const bellMat = new THREE.ShaderMaterial({
     uniforms: bellUniforms,
@@ -600,7 +597,7 @@ export function createTreeOrnaments(treeData, theme) {
   bellLines.frustumCulled = false;
   ornamentsGroup.add(bellLines);
 
-  // 4B. Crystalline 6-Pointed 3D Snowflakes
+  // 4B. Luminous HDR 6-Pointed Crystal Snowflakes
   const flakeTemplate = buildSnowflakeTemplate(0.24);
   const flakeGeo = buildMergedWireframeOrnaments(treeData.ornamentAnchors.snowflakes, flakeTemplate, true);
   const flakeUniforms = {
@@ -608,7 +605,8 @@ export function createTreeOrnaments(treeData, theme) {
     uSceneTime: { value: 14 },
     uSwayAmp: { value: 0.08 },
     uColor: { value: new THREE.Color(theme.snowflakeColor) },
-    uOpacity: { value: 0.82 },
+    uOpacity: { value: 0.88 },
+    uHdrGain: { value: 1.65 },
   };
   const flakeMat = new THREE.ShaderMaterial({
     uniforms: flakeUniforms,
@@ -627,7 +625,7 @@ export function createTreeOrnaments(treeData, theme) {
   // 4C. Glossy Miniature Baubles + Gold Hanging Caps
   const baubleAnchors = treeData.ornamentAnchors.baubles;
   const bCount = baubleAnchors.length;
-  const baubleSphereGeo = new THREE.SphereGeometry(0.105, 18, 14);
+  const baubleSphereGeo = new THREE.SphereGeometry(0.11, 20, 16);
   const baubleColors = new Float32Array(bCount * 3);
   const baubleAppear = new Float32Array(bCount * 2);
   const baubleSeeds = new Float32Array(bCount);
@@ -656,7 +654,7 @@ export function createTreeOrnaments(treeData, theme) {
   baubleMesh.name = 'GlossyBaubles';
   baubleMesh.frustumCulled = false;
 
-  const capGeo = new THREE.CylinderGeometry(0.024, 0.032, 0.042, 10);
+  const capGeo = new THREE.CylinderGeometry(0.025, 0.034, 0.044, 10);
   const capColors = new Float32Array(bCount * 3);
   const goldCol = new THREE.Color(theme.bellColor);
 
@@ -679,10 +677,6 @@ export function createTreeOrnaments(treeData, theme) {
     sVec.setScalar(a.scale);
     dummyMat.compose(a.position, qId, sVec);
     baubleMesh.setMatrixAt(i, dummyMat);
-
-    const capPos = a.position.clone();
-    capPos.y += 0.105 * a.scale;
-    capMat.compose(capPos, qId, sVec);
   }
   baubleMesh.instanceMatrix.needsUpdate = true;
   baubleSphereGeo.setAttribute('aBaubleColor', new THREE.InstancedBufferAttribute(baubleColors, 3));
@@ -699,7 +693,7 @@ export function createTreeOrnaments(treeData, theme) {
   for (let i = 0; i < bCount; i++) {
     const a = baubleAnchors[i];
     const capPos = a.position.clone();
-    capPos.y += 0.102 * a.scale;
+    capPos.y += 0.106 * a.scale;
     sVec.setScalar(a.scale);
     capMat.compose(capPos, qId, sVec);
     capMesh.setMatrixAt(i, capMat);
@@ -711,24 +705,20 @@ export function createTreeOrnaments(treeData, theme) {
   const _rotAxis = new THREE.Vector3(0, 1, 0);
 
   function update(visualTime, animState, camera, dpr = Math.min(window.devicePixelRatio || 1, 2)) {
-    // Update Star position, scale, rotation & starburst diffraction
     starGroup.position.copy(animState.starWorldPos);
     if (animState.starInTreeFrame) {
       starGroup.position.applyAxisAngle(_rotAxis, animState.treeRotationY);
     }
 
-    const sScale = animState.starScale;
-    starMesh.scale.setScalar(sScale);
+    starMesh.scale.setScalar(animState.starScale);
 
     if (animState.starMode === 'apex') {
-      // Upright regal star with subtle slow facet shimmer tilt
       starMesh.rotation.set(
         Math.sin(visualTime * 0.7) * 0.06,
         Math.sin(visualTime * 0.45) * 0.28,
         Math.sin(visualTime * 0.55) * 0.03
       );
     } else {
-      // Dynamic graceful spin during 0-7.2s flight
       starMesh.rotation.set(
         Math.sin(visualTime * 1.9) * 0.22,
         visualTime * 1.65,
@@ -739,12 +729,11 @@ export function createTreeOrnaments(treeData, theme) {
     starUniforms.uTime.value = visualTime;
     burstUniforms.uTime.value = visualTime;
     burstUniforms.uIntensity.value = animState.starBurstIntensity;
-    starburstMesh.scale.setScalar(0.85 + 0.25 * animState.starBurstIntensity);
+    starburstMesh.scale.setScalar(0.88 + 0.18 * animState.starBurstIntensity);
     if (camera) {
       starburstMesh.quaternion.copy(camera.quaternion);
     }
 
-    // Update opening comet embers
     const cs = animState.cometState;
     emberPoints.visible = cs.fadeOut > 0.002;
     emberUniforms.uTime.value = visualTime;
@@ -752,7 +741,6 @@ export function createTreeOrnaments(treeData, theme) {
     emberUniforms.uFadeOut.value = cs.fadeOut;
     emberUniforms.uPixelRatio.value = dpr;
 
-    // Update tree ornaments
     const st = animState.sceneTime;
     const anyOrnaments = st > 7.55;
     ornamentsGroup.visible = anyOrnaments;
